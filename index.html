@@ -671,6 +671,7 @@
   }
 
   let isPremium = localStorage.getItem('focusrei_premium') === 'true';
+  let premiumNuvem = false; // assinatura ativa lida do servidor
   let gastos = normalizarGastos(lerGastosSalvos());
   let metas = normalizarMetas(lerMetasSalvas());
 
@@ -756,7 +757,7 @@
 
   function atualizarStatus() {
     const badge = document.getElementById('statusBadge');
-    if (isPremium) {
+    if (isPremium || premiumNuvem) {
       badge.className = 'status-badge premium';
       badge.innerHTML = '👑 <span>Premium Ativo</span>';
     } else {
@@ -931,7 +932,7 @@
   function atualizarInfoAjustes() {
     document.getElementById('infoQtdGastos').textContent = gastos.length;
     document.getElementById('infoQtdMetas').textContent = metas.length;
-    document.getElementById('infoPremium').textContent = isPremium ? 'Sim 👑' : 'Não';
+    document.getElementById('infoPremium').textContent = (isPremium || premiumNuvem) ? 'Sim 👑' : 'Não';
     const ultima = localStorage.getItem('focusrei_ultima_atualizacao');
     document.getElementById('infoUltimaAtualizacao').textContent = ultima 
       ? new Date(ultima).toLocaleString('pt-BR') 
@@ -1322,6 +1323,7 @@
       document.getElementById('nuvemSenha').value = '';
       atualizarNuvemUI();
       statusNuvem(criar ? '✅ Conta criada e conectada.' : '✅ Bem-vindo de volta!');
+      verificarPremiumNuvem();
     } catch (erro) {
       statusNuvem('❌ ' + erro.message, true);
     }
@@ -1386,8 +1388,27 @@
     }
   });
 
+  // Assinatura é a ÚNICA fonte confiável de premium quando há conta:
+  // o status vem da tabela assinaturas (escrita só pelo backend).
+  async function verificarPremiumNuvem() {
+    const sessao = await sessaoAtiva();
+    if (!sessao) return;
+    try {
+      const linhas = await apiNuvem('/rest/v1/assinaturas?select=plano,status,expira_em&limit=1', {
+        headers: { Authorization: 'Bearer ' + sessao.access }
+      });
+      const assinatura = linhas && linhas[0];
+      premiumNuvem = !!assinatura && assinatura.status === 'ativo'
+        && (!assinatura.expira_em || new Date(assinatura.expira_em) > new Date());
+      atualizarStatus();
+      atualizarInfoAjustes();
+    } catch { /* sem internet ou sem tabela: mantém o estado local */ }
+  }
+
   document.getElementById('nuvemSairBtn').addEventListener('click', () => {
     salvarSessao(null);
+    premiumNuvem = false;
+    atualizarStatus();
     atualizarNuvemUI();
     statusNuvem('Você saiu da conta.');
   });
@@ -1401,6 +1422,7 @@
   renderizarMetas();
   capturarSessaoDaUrl();
   atualizarNuvemUI();
+  if (lerSessao()) verificarPremiumNuvem();
 </script>
 </body>
 </html>
