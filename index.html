@@ -1834,7 +1834,14 @@
 
       statusNuvem(`✅ Sincronizado: ${resultadoGastos.enviados} gasto(s) e ${resultadoMetas.enviados} meta(s) enviados · ${resultadoGastos.recebidos + resultadoMetas.recebidos} registro(s) da nuvem.`);
     } catch (erro) {
-      statusNuvem('❌ ' + erro.message, true);
+      // Sessão de conta que não existe mais ou token inválido: desconecta.
+      if (/jwt|foreign key|invalid api key/i.test(erro.message)) {
+        salvarSessao(null);
+        atualizarNuvemUI();
+        statusNuvem('❌ Sessão inválida. Entre novamente.', true);
+      } else {
+        statusNuvem('❌ ' + erro.message, true);
+      }
     } finally {
       sincronizando = false;
       if (syncPendente) { syncPendente = false; agendarSync(); }

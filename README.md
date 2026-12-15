@@ -47,8 +47,8 @@ Use a aba **⚙️ Ajustes** para exportar um backup `.json` antes de limpar o n
 
 - [x] Backup e restauração local
 - [x] Gráfico de gastos por categoria
-- [ ] Login e backup na nuvem (Supabase)
-- [ ] PWA (instalável no celular)
+- [x] Login e backup na nuvem (Supabase)
+- [x] PWA (instalável no celular)
 
 ## 🧪 Testes
 
