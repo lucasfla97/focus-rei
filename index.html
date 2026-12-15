@@ -522,6 +522,7 @@
         <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Entre para guardar os dados na nuvem e acessar de outros dispositivos.</p>
         <input type="email" id="nuvemEmail" placeholder="seu@email.com" aria-label="E-mail da conta" autocomplete="email">
         <input type="password" id="nuvemSenha" placeholder="Senha (mínimo 6 caracteres)" aria-label="Senha da conta" autocomplete="current-password">
+        <input type="password" id="nuvemSenha2" placeholder="Repita a senha (ao criar conta)" aria-label="Confirmação de senha" autocomplete="new-password">
         <button id="nuvemEntrarBtn">Entrar</button>
         <button id="nuvemCriarBtn" class="premium">Criar conta</button>
         <button id="nuvemLinkBtn" style="background:rgba(255,255,255,0.1); color:#e2e8f0;">✉️ Entrar por link no e-mail</button>
@@ -1536,11 +1537,19 @@
     return sessao;
   }
 
-  function camposNuvem() {
-    const email = document.getElementById('nuvemEmail').value.trim();
+  function camposNuvem(confirmarSenha = false) {
+    const email = document.getElementById('nuvemEmail').value.trim().toLowerCase();
     const senha = document.getElementById('nuvemSenha').value;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       statusNuvem('Informe um e-mail válido.', true);
+      return null;
+    }
+    if (senha.length < 6) {
+      statusNuvem('A senha precisa ter pelo menos 6 caracteres.', true);
+      return null;
+    }
+    if (confirmarSenha && senha !== document.getElementById('nuvemSenha2').value) {
+      statusNuvem('As senhas não coincidem.', true);
       return null;
     }
     return { email, senha };
@@ -1554,10 +1563,13 @@
     };
   }
 
+  let autenticando = false;
+
   async function autenticar(criar) {
-    const campos = camposNuvem();
+    if (autenticando) return;
+    const campos = camposNuvem(criar);
     if (!campos) return;
-    if (campos.senha.length < 6) return statusNuvem('A senha precisa ter pelo menos 6 caracteres.', true);
+    autenticando = true;
     statusNuvem(criar ? 'Criando conta...' : 'Entrando...');
     try {
       const r = await apiNuvem(
@@ -1568,18 +1580,29 @@
       if (!sessao || !sessao.access_token) throw new Error('Confirme seu e-mail antes de entrar.');
       salvarSessao(sessaoDaResposta(sessao));
       document.getElementById('nuvemSenha').value = '';
+      document.getElementById('nuvemSenha2').value = '';
       atualizarNuvemUI();
       statusNuvem(criar ? '✅ Conta criada e conectada.' : '✅ Bem-vindo de volta!');
       verificarPremiumNuvem();
     } catch (erro) {
-      statusNuvem('❌ ' + erro.message, true);
+      const mensagens = {
+        'Invalid login credentials': 'E-mail ou senha incorretos.',
+        'User already registered': 'Este e-mail já tem conta. Use "Entrar".',
+        'Email not confirmed': 'Confirme seu e-mail antes de entrar.',
+        'Password should be at least 6 characters': 'A senha precisa ter pelo menos 6 caracteres.'
+      };
+      statusNuvem('❌ ' + (mensagens[erro.message] || erro.message), true);
+    } finally {
+      autenticando = false;
     }
   }
 
   document.getElementById('nuvemEntrarBtn').addEventListener('click', () => autenticar(false));
   document.getElementById('nuvemCriarBtn').addEventListener('click', () => autenticar(true));
-  document.getElementById('nuvemSenha').addEventListener('keydown', e => {
-    if (e.key === 'Enter') document.getElementById('nuvemEntrarBtn').click();
+  ['nuvemSenha', 'nuvemSenha2'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById(id === 'nuvemSenha' ? 'nuvemEntrarBtn' : 'nuvemCriarBtn').click();
+    });
   });
 
   document.getElementById('nuvemLinkBtn').addEventListener('click', async () => {
