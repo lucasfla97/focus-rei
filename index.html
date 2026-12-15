@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Focus Rei • Planejamento Financeiro</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: radial-gradient(circle at 20% 20%, #1a1f2b, #0a0e14);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: #e6e8ec;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .app {
+      max-width: 600px;
+      width: 100%;
+      background: rgba(18, 22, 30, 0.7);
+      backdrop-filter: blur(25px);
+      border-radius: 36px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      animation: fadeInUp 0.6s ease;
+    }
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .header {
+      padding: 24px 24px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #f0c45a, #e5a84b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.5px;
+    }
+    .logo span {
+      font-size: 1.8rem;
+      filter: drop-shadow(0 0 6px #f0c45a);
+    }
+    .status-badge {
+      background: rgba(255,255,255,0.05);
+      padding: 8px 16px;
+      border-radius: 50px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s;
+    }
+    .status-badge.premium {
+      border-color: #f0c45a;
+      background: rgba(240,196,90,0.12);
+      color: #f0c45a;
+    }
+    .tabs {
+      display: flex;
+      margin: 8px 20px 0;
+      background: rgba(255,255,255,0.04);
+      border-radius: 20px;
+      padding: 4px;
+      backdrop-filter: blur(10px);
+      flex-wrap: wrap;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 6px;
+      border-radius: 16px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      color: #8b92a5;
+      border: none;
+      background: transparent;
+      user-select: none;
+      min-width: fit-content;
+    }
+    .tab.active {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
+      box-shadow: 0 0 12px rgba(56,189,248,0.3);
+    }
+    .card {
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(12px);
+      border-radius: 24px;
+      padding: 24px;
+      margin: 12px 20px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .card h3 {
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+    label {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      display: block;
+    }
+    input, select {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      color: #e2e8f0;
+      font-size: 1rem;
+      outline: none;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    input:focus, select:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56,189,248,0.2);
+    }
+    button {
+      padding: 14px 20px;
+      background: linear-gradient(135deg, #38bdf8, #2d9cdb);
+      color: #0f172a;
+      border: none;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      width: 100%;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px rgba(56,189,248,0.3);
+    }
+    button.premium {
+      background: linear-gradient(135deg, #f0c45a, #d4a53c);
+      box-shadow: 0 4px 12px rgba(240,196,90,0.4);
+    }
+    button.danger {
+      background: linear-gradient(135deg, #ff6b6b, #d64545);
+    }
+    .result-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 16px;
+      border-left: 4px solid #38bdf8;
+      font-size: 0.9rem;
+      line-height: 1.6;
+    }
+    .result-item {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .highlight {
+      color: #f0c45a;
+      font-weight: 700;
+    }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(10px);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+    .modal.active {
+      display: flex;
+    }
+    .modal-content {
+      background: rgba(20, 24, 34, 0.95);
+      backdrop-filter: blur(30px);
+      border: 1px solid rgba(240,196,90,0.3);
+      border-radius: 28px;
+      padding: 32px 24px;
+      max-width: 360px;
+      width: 90%;
+      text-align: center;
+    }
+    .whatsapp-link {
+      color: #2ecc71;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 1.1rem;
+    }
+    .livro-card {
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+      align-items: center;
+    }
+    .livro-emoji {
+      font-size: 2.5rem;
+      min-width: 50px;
+      text-align: center;
+    }
+    .livro-info h4 {
+      font-size: 0.95rem;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+    }
+    .livro-info p {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    .livro-link {
+      font-size: 0.75rem;
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .info-box {
+      padding: 12px;
+      background: rgba(56,189,248,0.08);
+      border-radius: 12px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+    .cat-row { margin-bottom: 10px; }
+    .cat-labels {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.75rem;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .cat-track {
+      height: 8px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .cat-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.4s ease;
+    }
+    @media (max-width: 480px) {
+      .app { border-radius: 28px; }
+      .header { padding: 16px; }
+      .tabs { margin: 8px 12px; flex-wrap: wrap; }
+      .tab { font-size: 0.7rem; padding: 8px 4px; }
+      .card { margin: 8px 12px; padding: 20px; }
+      input, select { padding: 12px; }
+      button { padding: 12px; }
+    }
+    @media (min-width: 768px) {
+      .app { max-width: 700px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">
+      <span>👑</span>
+      <h1>Focus Rei</h1>
+    </div>
+    <div id="statusBadge" class="status-badge">
+      🆓 <span>Versão Gratuita</span>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="Seções do app">
+    <button class="tab active" role="tab" aria-selected="true" onclick="mudarAba('gastos', this)">💸 Gastos</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('orcamento', this)">📊 Orçamento</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('simulador', this)">📈 Investir</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('livros', this)">📚 Livros</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('ajustes', this)">⚙️ Ajustes</button>
+  </div>
+
+  <!-- ABA GASTOS -->
+  <div id="tab-gastos" class="tab-content">
+    <div class="card">
+      <h3>💸 Controle de Gastos</h3>
+      <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Limite: 10 gastos (gratuito)</p>
+      <input type="text" id="descricaoGasto" placeholder="Descrição (ex: Almoço)" maxlength="200" aria-label="Descrição do gasto">
+      <input type="text" id="valorGasto" inputmode="decimal" placeholder="Valor (ex: 25,50)" aria-label="Valor do gasto em reais">
+      <select id="categoriaGasto" aria-label="Categoria do gasto">
+        <option value="alimentacao">🍔 Alimentação</option>
+        <option value="transporte">🚗 Transporte</option>
+        <option value="moradia">🏠 Moradia</option>
+        <option value="lazer">🎉 Lazer</option>
+        <option value="saude">💊 Saúde</option>
+        <option value="outros">📦 Outros</option>
+      </select>
+      <button id="addGastoBtn">Adicionar Gasto</button>
+      <div id="listaGastos" style="margin-top:16px; max-height:200px; overflow-y:auto; font-size:0.9rem;"></div>
+      <div style="display:flex; justify-content:space-between; margin-top:12px; font-weight:600;">
+        <span>Total:</span>
+        <strong id="totalGastos" aria-live="polite">R$ 0,00</strong>
+      </div>
+      <div id="graficoCategorias" style="margin-top:16px;"></div>
+      <button id="upgradeGastosBtn" class="premium" style="display:none;">Virar Premium – Ilimitado</button>
+    </div>
+  </div>
+
+  <!-- ABA ORÇAMENTO -->
+  <div id="tab-orcamento" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>📊 Regras Financeiras</h3>
+      <select id="regraSelect">
+        <option value="50-30-20">50-30-20 (Clássica)</option>
+        <option value="60-20-20">60-20-20 (Apertada)</option>
+        <option value="70-20-10">70-20-10 (Curto Prazo)</option>
+        <option value="80-20">80-20 (Simplicidade)</option>
+        <option value="30-30-30-10">30-30-30-10 (Quatro Pilares)</option>
+        <option value="50-15-5">50-15-5 (Prioridades)</option>
+        <option value="40-30-20-10">40-30-20-10 (Moderado)</option>
+        <option value="35-25-25-15">35-25-25-15 (Detalhado)</option>
+        <option value="10-90">10-90 (Pague-se Primeiro)</option>
+        <option value="50-50">50-50 (Independência)</option>
+      </select>
+      <label>Renda Mensal (R$)</label>
+      <input type="text" inputmode="decimal" id="rendaMensal" placeholder="Ex: 5000 ou 5.000,50">
+      <button id="calcOrcamentoBtn">Calcular Orçamento</button>
+      <div id="orcamentoResultado" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- ABA SIMULADOR -->
+  <div id="tab-simulador" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>📈 Simulador de Investimentos</h3>
+      <label>Tipo de Investimento</label>
+      <select id="tipoInvestimento" onchange="atualizarTaxa()">
+        <option value="poupanca" data-taxa="6.0" data-ir="false">💰 Poupança (6% a.a.)</option>
+        <option value="cdb100" data-taxa="13.75" data-ir="true" selected>🏦 CDB 100% CDI (13,75%)</option>
+        <option value="lci95" data-taxa="13.0" data-ir="false">📄 LCI/LCA 95% CDI (13%)</option>
+        <option value="tesouro_selic" data-taxa="13.75" data-ir="true">🇧🇷 Tesouro Selic (13,75%)</option>
+        <option value="tesouro_ipca" data-taxa="9.0" data-ir="true">📊 Tesouro IPCA+ (IPCA 4%+5%)</option>
+        <option value="acoes" data-taxa="10.0" data-ir="true">📈 Ações (Ibovespa ~10%)</option>
+        <option value="personalizado" data-taxa="" data-ir="false">✏️ Personalizado</option>
+      </select>
+      <label>Aporte Inicial (R$)</label>
+      <input type="text" inputmode="decimal" id="inicial" value="1000">
+      <label>Aporte Mensal (R$)</label>
+      <input type="text" inputmode="decimal" id="mensal" value="200">
+      <label>Taxa de Juros (% ao ano)</label>
+      <input type="text" inputmode="decimal" id="taxa" value="13.75">
+      <label>Período (em anos)</label>
+      <input type="text" inputmode="decimal" id="tempo" value="5">
+      <button onclick="calcularInvestimento()">Calcular Retorno</button>
+      <div id="resultadosBox" class="result-box" style="margin-top:16px;">
+        <div class="result-item"><span>💰 Total Investido</span> <strong id="totalInvestido">R$ 0,00</strong></div>
+        <div class="result-item"><span>🚀 Rendimento Bruto</span> <strong id="totalJuros">R$ 0,00</strong></div>
+        <div class="result-item" id="cardIR" style="display:none;"><span>🧾 Imposto de Renda</span> <strong id="valorIR" style="color:#ff6b6b;">R$ 0,00</strong></div>
+        <div class="result-item highlight"><span>👑 Valor Líquido</span> <strong id="totalGeral">R$ 0,00</strong></div>
+      </div>
+      <div id="premiumTeaser" style="text-align:center; margin-top:16px; display:none;">
+        <p style="color:#f0c45a; margin-bottom:8px;">🔒 Salve simulações com o Premium</p>
+        <button class="premium" onclick="abrirModal()">Quero o Focus Rei Premium</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA LIVROS -->
+  <div id="tab-livros" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>📚 Livros de Educação Financeira</h3>
+      <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:16px;">Conhecimento que transforma sua relação com o dinheiro</p>
+      
+      <div id="listaLivros">
+        <div class="livro-card"><div class="livro-emoji">📘</div><div class="livro-info"><h4>Pai Rico, Pai Pobre</h4><p>Robert Kiyosaki • O clássico sobre mentalidade de riqueza</p><a href="https://www.amazon.com.br/s?k=Pai+Rico+Pai+Pobre" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📗</div><div class="livro-info"><h4>O Homem Mais Rico da Babilônia</h4><p>George S. Clason • Lições atemporais sobre poupança</p><a href="https://www.amazon.com.br/s?k=O+Homem+Mais+Rico+da+Babilonia" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📙</div><div class="livro-info"><h4>Os Segredos da Mente Milionária</h4><p>T. Harv Eker • Reprograme suas crenças sobre dinheiro</p><a href="https://www.amazon.com.br/s?k=Os+Segredos+da+Mente+Milionaria" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📕</div><div class="livro-info"><h4>O Investidor Inteligente</h4><p>Benjamin Graham • A bíblia do value investing</p><a href="https://www.amazon.com.br/s?k=O+Investidor+Inteligente" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📓</div><div class="livro-info"><h4>Do Mil ao Milhão</h4><p>Thiago Nigro • Foco em corte de gastos e investimentos</p><a href="https://www.amazon.com.br/s?k=Do+Mil+ao+Milhao" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📔</div><div class="livro-info"><h4>O Poder do Hábito</h4><p>Charles Duhigg • Como hábitos moldam sua vida financeira</p><a href="https://www.amazon.com.br/s?k=O+Poder+do+Habito" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📒</div><div class="livro-info"><h4>Casais Inteligentes Enriquecem Juntos</h4><p>Gustavo Cerbasi • Finanças para quem vive a dois</p><a href="https://www.amazon.com.br/s?k=Casais+Inteligentes+Enriquecem+Juntos" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📚</div><div class="livro-info"><h4>A Psicologia Financeira</h4><p>Morgan Housel • O comportamento humano e o dinheiro</p><a href="https://www.amazon.com.br/s?k=A+Psicologia+Financeira" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📖</div><div class="livro-info"><h4>Me Poupe!</h4><p>Nathalia Arcuri • Finanças descomplicadas</p><a href="https://www.amazon.com.br/s?k=Me+Poupe" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+        <div class="livro-card"><div class="livro-emoji">📚</div><div class="livro-info"><h4>O Jeito Warren Buffett de Investir</h4><p>Robert G. Hagstrom • Os princípios do maior investidor</p><a href="https://www.amazon.com.br/s?k=O+Jeito+Warren+Buffett+de+Investir" class="livro-link" target="_blank" rel="noopener noreferrer">🔗 Buscar na Amazon</a></div></div>
+      </div>
+
+      <div style="text-align:center; margin-top:20px; padding:16px; background:rgba(240,196,90,0.08); border-radius:16px; border:1px dashed #f0c45a;">
+        <p style="color:#f0c45a; font-weight:600; margin-bottom:8px;">🎓 E depois dos livros?</p>
+        <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Coloque o conhecimento em prática com o <strong>Focus Rei Premium</strong>.</p>
+        <button class="premium" onclick="abrirModal()">Quero o Focus Rei Premium</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA AJUSTES (BACKUP) -->
+  <div id="tab-ajustes" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>⚙️ Ajustes e Backup</h3>
+      
+      <div class="info-box">
+        💡 <strong>Faça backup regularmente</strong> para não perder seus gastos e configurações ao trocar de aparelho ou limpar o navegador.
+      </div>
+
+      <p style="font-size:0.85rem; color:#e2e8f0; margin-bottom:12px;">📊 <strong>Backup dos seus dados</strong></p>
+      
+      <button onclick="exportarBackup()">📥 Baixar Backup (.json)</button>
+      <button onclick="document.getElementById('inputImportar').click()">📤 Restaurar Backup</button>
+      <input type="file" id="inputImportar" accept=".json" style="display:none;" onchange="importarBackup(event)">
+      
+      <hr style="border-color:rgba(255,255,255,0.1); margin:16px 0;">
+      
+      <p style="font-size:0.85rem; color:#ff6b6b; margin-bottom:12px;">⚠️ <strong>Zona de perigo</strong></p>
+      <button class="danger" onclick="limparDados()">🧹 Apagar Todos os Dados</button>
+
+      <div style="margin-top:20px; padding:12px; background:rgba(0,0,0,0.2); border-radius:12px; font-size:0.8rem; color:#94a3b8;">
+        <strong>Status atual:</strong><br>
+        • Gastos salvos: <span id="infoQtdGastos">0</span><br>
+        • Premium: <span id="infoPremium">Não</span><br>
+        • Última atualização: <span id="infoUltimaAtualizacao">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center; padding:20px; color:#8b92a5; font-size:0.8rem;">
+    ❤️ Apoie o projeto: Pix <strong style="color:#38bdf8;">focusrei@exemplo.com</strong>
+  </div>
+</div>
+
+<div class="modal" id="modalPremium" role="dialog" aria-modal="true" aria-label="Ativar Premium">
+  <div class="modal-content">
+    <h3 style="color:#f0c45a; margin-bottom:12px;">👑 Ativar Premium</h3>
+    <p style="margin-bottom:16px; font-size:0.9rem;">Já pagou? Digite o código recebido:</p>
+    <input type="text" id="codigoInput" placeholder="Ex: FOCUS-8X2K" style="margin-bottom:12px;">
+    <button class="premium" id="ativarCodigoBtn">Ativar Premium</button>
+    <hr style="border-color:rgba(255,255,255,0.1); margin:16px 0;">
+    <p style="font-weight:700; font-size:1.1rem;">💎 Premium Vitalício: R$ 9,90</p>
+    <p style="font-size:0.8rem; color:#94a3b8;">Pix: <strong style="color:#38bdf8;">focusrei@exemplo.com</strong></p>
+    <p style="font-size:0.8rem; margin:12px 0;">
+      Após pagar, chame no WhatsApp:<br>
+      <a href="https://wa.me/5521986985919?text=Olá!%20Quero%20ativar%20o%20Focus%20Rei%20Premium.%20Segue%20comprovante:" target="_blank" class="whatsapp-link">
+        📲 (21) 98698-5919
+      </a>
+    </p>
+    <button onclick="fecharModal()" style="background:rgba(255,255,255,0.1); color:#e2e8f0;">Fechar</button>
+  </div>
+</div>
+
+<script>
+  const CODIGOS_PREMIUM = {
+    'FOCUS-8X2K':'disponivel','FOCUS-3M9P':'disponivel','FOCUS-7Q4W':'disponivel',
+    'FOCUS-1N6R':'disponivel','FOCUS-5L8T':'disponivel','FOCUS-9V2Y':'disponivel',
+    'FOCUS-4H7J':'usado','FOCUS-2C5X':'usado','FOCUS-6F1A':'usado','FOCUS-0B3Z':'usado'
+  };
+  const CATEGORIAS = {
+    alimentacao: { nome: 'Alimentação', emoji: '🍔', cor: '#f0c45a' },
+    transporte:  { nome: 'Transporte',  emoji: '🚗', cor: '#38bdf8' },
+    moradia:     { nome: 'Moradia',     emoji: '🏠', cor: '#a78bfa' },
+    lazer:       { nome: 'Lazer',       emoji: '🎉', cor: '#f472b6' },
+    saude:       { nome: 'Saúde',       emoji: '💊', cor: '#34d399' },
+    outros:      { nome: 'Outros',      emoji: '📦', cor: '#94a3b8' }
+  };
+  const MAX_GASTOS_FREE = 10;
+
+  function formatarMoeda(valor) {
+    return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  // Aceita "25,50" (pt-BR), "25.50" e "1.234,56".
+  function parseValorMonetario(entrada) {
+    const texto = String(entrada ?? '').trim();
+    if (!texto) return NaN;
+    const normalizado = texto.includes(',')
+      ? texto.replace(/\./g, '').replace(',', '.')
+      : texto;
+    return parseFloat(normalizado);
+  }
+
+  function formatarDataHora(iso) {
+    const data = new Date(iso);
+    return isNaN(data)
+      ? ''
+      : data.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  const REGRAS_ORCAMENTO = {
+    '50-30-20':{essenciais:0.5,estilo:0.3,invest:0.2},
+    '60-20-20':{essenciais:0.6,estilo:0.2,invest:0.2},
+    '70-20-10':{essenciais:0.7,estilo:0.2,invest:0.1},
+    '80-20':{essenciais:0.8,estilo:0,invest:0.2},
+    '30-30-30-10':{essenciais:0.3,estilo:0.3,invest:0.3,reserva:0.1},
+    '50-15-5':{essenciais:0.5,estilo:0.15,invest:0.05,outros:0.3},
+    '40-30-20-10':{essenciais:0.4,estilo:0.3,invest:0.2,dividas:0.1},
+    '35-25-25-15':{essenciais:0.35,estilo:0.25,invest:0.25,lazer:0.15},
+    '10-90':{essenciais:0.1,invest:0.9},
+    '50-50':{essenciais:0.5,invest:0.5}
+  };
+
+  // Leitura tolerante a falhas: um localStorage corrompido não derruba o app.
+  function lerGastosSalvos() {
+    try {
+      const lista = JSON.parse(localStorage.getItem('focusrei_gastos') || '[]');
+      return Array.isArray(lista) ? lista : [];
+    } catch (erro) {
+      console.warn('Dados de gastos corrompidos no localStorage; iniciando vazio.', erro);
+      return [];
+    }
+  }
+
+  // Sanitiza qualquer lista de gastos (do storage ou de um backup importado).
+  function normalizarGastos(lista) {
+    if (!Array.isArray(lista)) return [];
+    return lista
+      .filter(g => g && typeof g.descricao === 'string' && g.descricao.trim()
+        && Number.isFinite(Number(g.valor)) && Number(g.valor) > 0)
+      .map(g => ({
+        descricao: g.descricao.trim().slice(0, 200),
+        valor: Number(g.valor),
+        categoria: CATEGORIAS[g.categoria] ? g.categoria : 'outros', // backups antigos viram "Outros"
+        criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null
+      }));
+  }
+
+  function codigosUsados() {
+    try {
+      const usados = JSON.parse(localStorage.getItem('focusrei_codigos_usados') || '[]');
+      return Array.isArray(usados) ? usados : [];
+    } catch { return []; }
+  }
+
+  let isPremium = localStorage.getItem('focusrei_premium') === 'true';
+  let gastos = normalizarGastos(lerGastosSalvos());
+
+  // ============ NAVEGAÇÃO ============
+  function mudarAba(aba, el) {
+    document.querySelectorAll('.tab').forEach(t => {
+      t.classList.remove('active');
+      t.setAttribute('aria-selected', 'false');
+    });
+    el.classList.add('active');
+    el.setAttribute('aria-selected', 'true');
+    document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+    document.getElementById('tab-' + aba).style.display = 'block';
+    if (aba === 'ajustes') atualizarInfoAjustes();
+  }
+
+  function abrirModal() {
+    document.getElementById('modalPremium').classList.add('active');
+    document.getElementById('codigoInput').focus();
+  }
+  function fecharModal() {
+    document.getElementById('modalPremium').classList.remove('active');
+    document.getElementById('codigoInput').value = '';
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') fecharModal();
+  });
+
+  function atualizarStatus() {
+    const badge = document.getElementById('statusBadge');
+    if (isPremium) {
+      badge.className = 'status-badge premium';
+      badge.innerHTML = '👑 <span>Premium Ativo</span>';
+    } else {
+      badge.className = 'status-badge';
+      badge.innerHTML = '🆓 <span>Versão Gratuita</span>';
+    }
+  }
+
+  // ============ BACKUP ============
+  function exportarBackup() {
+    const backup = {
+      versao: '1.3.0',
+      data: new Date().toISOString(),
+      focusrei_premium: localStorage.getItem('focusrei_premium') || 'false',
+      focusrei_gastos: localStorage.getItem('focusrei_gastos') || '[]',
+      focusrei_codigos_usados: localStorage.getItem('focusrei_codigos_usados') || '[]',
+      ultimaAtualizacao: localStorage.getItem('focusrei_ultima_atualizacao') || null
+    };
+    
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dataHoje = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `focusrei-backup-${dataHoje}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    
+    alert('✅ Backup baixado com sucesso! Guarde este arquivo em local seguro.');
+  }
+
+  function importarBackup(event) {
+    const arquivo = event.target.files[0];
+    if (!arquivo) return;
+    
+    const leitor = new FileReader();
+    leitor.onload = (e) => {
+      try {
+        const backup = JSON.parse(e.target.result);
+
+        if (!backup || typeof backup !== 'object'
+          || (backup.focusrei_gastos === undefined && backup.focusrei_premium === undefined)) {
+          alert('❌ Arquivo inválido. Não é um backup do Focus Rei.');
+          return;
+        }
+
+        // Valida TUDO antes de tocar no localStorage:
+        // um backup corrompido não pode quebrar o app no próximo carregamento.
+        let gastosDoBackup;
+        try {
+          gastosDoBackup = typeof backup.focusrei_gastos === 'string'
+            ? JSON.parse(backup.focusrei_gastos)
+            : backup.focusrei_gastos;
+        } catch {
+          alert('❌ Backup corrompido: a lista de gastos não é um JSON válido.');
+          return;
+        }
+        if (gastosDoBackup !== undefined && !Array.isArray(gastosDoBackup)) {
+          alert('❌ Backup inválido: formato de gastos desconhecido.');
+          return;
+        }
+        const gastosValidados = normalizarGastos(gastosDoBackup || []);
+        const premiumValidado = backup.focusrei_premium === 'true' || backup.focusrei_premium === true;
+        const ultimaValidada = typeof backup.ultimaAtualizacao === 'string'
+          && !isNaN(Date.parse(backup.ultimaAtualizacao))
+          ? backup.ultimaAtualizacao
+          : null;
+        // v1.3+: restaura também os códigos já usados; backups v1.2 não têm esse campo.
+        let codigosValidados = null;
+        if (backup.focusrei_codigos_usados !== undefined) {
+          try {
+            const lista = typeof backup.focusrei_codigos_usados === 'string'
+              ? JSON.parse(backup.focusrei_codigos_usados)
+              : backup.focusrei_codigos_usados;
+            codigosValidados = Array.isArray(lista) ? lista.filter(c => typeof c === 'string') : null;
+          } catch { codigosValidados = null; }
+        }
+
+        if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais. Continuar?')) return;
+
+        localStorage.setItem('focusrei_gastos', JSON.stringify(gastosValidados));
+        localStorage.setItem('focusrei_premium', premiumValidado ? 'true' : 'false');
+        if (ultimaValidada) localStorage.setItem('focusrei_ultima_atualizacao', ultimaValidada);
+        if (codigosValidados) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(codigosValidados));
+
+        gastos = gastosValidados;
+        isPremium = premiumValidado;
+
+        atualizarStatus();
+        atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
+        atualizarInfoAjustes();
+
+        alert('✅ Backup restaurado com sucesso!');
+      } catch (erro) {
+        console.error(erro);
+        alert('❌ Erro ao ler o arquivo. Verifique se é um backup válido.');
+      }
+    };
+    leitor.readAsText(arquivo);
+    event.target.value = '';
+  }
+
+  function limparDados() {
+    if (!confirm('⚠️ ATENÇÃO! Isso apagará TODOS os seus gastos, backup local e status Premium. Essa ação não pode ser desfeita.\n\nTem certeza?')) return;
+    if (!confirm('🚨 ÚLTIMA CHANCE! Confirma mesmo que quer apagar tudo?')) return;
+    
+    localStorage.removeItem('focusrei_gastos');
+    localStorage.removeItem('focusrei_premium');
+    localStorage.removeItem('focusrei_ultima_atualizacao');
+    // Mantém 'focusrei_codigos_usados': um código pago não pode ser reutilizado
+    // só porque os dados locais foram apagados.
+    
+    gastos = [];
+    isPremium = false;
+    
+    atualizarStatus();
+    atualizarListaGastos(false);
+    atualizarInfoAjustes();
+    
+    alert('🧹 Todos os dados foram apagados.');
+  }
+
+  function atualizarInfoAjustes() {
+    document.getElementById('infoQtdGastos').textContent = gastos.length;
+    document.getElementById('infoPremium').textContent = isPremium ? 'Sim 👑' : 'Não';
+    const ultima = localStorage.getItem('focusrei_ultima_atualizacao');
+    document.getElementById('infoUltimaAtualizacao').textContent = ultima 
+      ? new Date(ultima).toLocaleString('pt-BR') 
+      : '—';
+  }
+
+  // ============ SIMULADOR ============
+  function atualizarTaxa() {
+    const opt = document.getElementById('tipoInvestimento').selectedOptions[0];
+    document.getElementById('taxa').value = opt.dataset.taxa || '';
+    document.getElementById('taxa').setAttribute('data-ir', opt.dataset.ir);
+    if (opt.value === 'personalizado') document.getElementById('taxa').focus();
+  }
+
+  function calcularIR(dias, lucro) {
+    if (dias <= 180) return lucro * 0.225;
+    if (dias <= 360) return lucro * 0.20;
+    if (dias <= 720) return lucro * 0.175;
+    return lucro * 0.15;
+  }
+
+  function calcularInvestimento() {
+    const p = parseValorMonetario(document.getElementById('inicial').value) || 0;
+    const pmt = parseValorMonetario(document.getElementById('mensal').value) || 0;
+    const taxaAnual = parseValorMonetario(document.getElementById('taxa').value);
+    const anos = parseValorMonetario(document.getElementById('tempo').value) || 0;
+    if (isNaN(taxaAnual) || taxaAnual <= 0) return alert('Taxa inválida.');
+    const i = Math.pow(1+taxaAnual/100, 1/12)-1;
+    const n = Math.floor(anos*12);
+    if (n<=0) return alert('Período inválido.');
+    const montanteInicial = p * Math.pow(1+i, n);
+    const montanteMensal = i===0 ? pmt*n : pmt*((Math.pow(1+i, n)-1)/i);
+    const totalBruto = montanteInicial + montanteMensal;
+    const totalInvestido = p + pmt*n;
+    const lucroBruto = totalBruto - totalInvestido;
+    const temIR = document.getElementById('taxa').getAttribute('data-ir') === 'true';
+    let imposto = 0;
+    if (temIR && lucroBruto>0) imposto = calcularIR(anos*365, lucroBruto);
+    document.getElementById('totalInvestido').textContent = totalInvestido.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    document.getElementById('totalJuros').textContent = lucroBruto.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    if (temIR && imposto>0) {
+      document.getElementById('cardIR').style.display = 'flex';
+      document.getElementById('valorIR').textContent = imposto.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    } else {
+      document.getElementById('cardIR').style.display = 'none';
+    }
+    document.getElementById('totalGeral').textContent = (totalBruto-imposto).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    document.getElementById('premiumTeaser').style.display = 'block';
+  }
+
+  // ============ GASTOS ============
+  function registrarAtualizacao() {
+    localStorage.setItem('focusrei_ultima_atualizacao', new Date().toISOString());
+  }
+
+  // Gráfico de barras por categoria, em CSS puro (sem dependências).
+  function renderizarGraficoGastos() {
+    const container = document.getElementById('graficoCategorias');
+    container.innerHTML = '';
+    if (gastos.length === 0) return;
+
+    const totaisPorCategoria = {};
+    gastos.forEach(g => {
+      const cat = CATEGORIAS[g.categoria] ? g.categoria : 'outros';
+      totaisPorCategoria[cat] = (totaisPorCategoria[cat] || 0) + g.valor;
+    });
+    const total = Object.values(totaisPorCategoria).reduce((soma, v) => soma + v, 0);
+
+    Object.entries(totaisPorCategoria)
+      .sort((a, b) => b[1] - a[1])
+      .forEach(([cat, valor]) => {
+        const info = CATEGORIAS[cat];
+        const percentual = Math.round((valor / total) * 100);
+
+        const linha = document.createElement('div');
+        linha.className = 'cat-row';
+
+        const rotulos = document.createElement('div');
+        rotulos.className = 'cat-labels';
+        const nome = document.createElement('span');
+        nome.textContent = `${info.emoji} ${info.nome}`;
+        const detalhe = document.createElement('span');
+        detalhe.textContent = `${formatarMoeda(valor)} · ${percentual}%`;
+        rotulos.append(nome, detalhe);
+
+        const trilho = document.createElement('div');
+        trilho.className = 'cat-track';
+        trilho.setAttribute('role', 'img');
+        trilho.setAttribute('aria-label', `${info.nome}: ${formatarMoeda(valor)}, ${percentual}% do total`);
+        const preenchimento = document.createElement('div');
+        preenchimento.className = 'cat-fill';
+        preenchimento.style.width = percentual + '%';
+        preenchimento.style.background = info.cor;
+        trilho.appendChild(preenchimento);
+
+        linha.append(rotulos, trilho);
+        container.appendChild(linha);
+      });
+  }
+
+  function atualizarListaGastos(salvar = true) {
+    const lista = document.getElementById('listaGastos');
+    lista.innerHTML = '';
+    let total = 0;
+
+    if (gastos.length === 0) {
+      const vazio = document.createElement('p');
+      vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:12px 0;';
+      vazio.textContent = 'Nenhum gasto registrado ainda.';
+      lista.appendChild(vazio);
+    }
+
+    gastos.forEach((g, indice) => {
+      total += g.valor;
+      const linha = document.createElement('div');
+      linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
+
+      const info = document.createElement('div');
+      info.style.cssText = 'flex:1;min-width:0;';
+      const descricao = document.createElement('span');
+      const categoria = CATEGORIAS[g.categoria] || CATEGORIAS.outros;
+      descricao.textContent = `${categoria.emoji} ${g.descricao}`; // textContent nunca interpreta HTML do usuário (anti-XSS)
+      info.appendChild(descricao);
+      if (g.criadoEm) {
+        const data = document.createElement('small');
+        data.style.cssText = 'display:block;color:#8b92a5;font-size:0.7rem;';
+        data.textContent = formatarDataHora(g.criadoEm);
+        info.appendChild(data);
+      }
+
+      const valor = document.createElement('span');
+      valor.textContent = formatarMoeda(g.valor);
+
+      const remover = document.createElement('button');
+      remover.textContent = '✕';
+      remover.setAttribute('aria-label', 'Remover gasto: ' + g.descricao);
+      remover.style.cssText = 'width:auto;padding:4px 10px;margin:0;background:rgba(255,107,107,0.15);color:#ff6b6b;font-size:0.8rem;';
+      remover.addEventListener('click', () => {
+        gastos.splice(indice, 1);
+        atualizarListaGastos();
+      });
+
+      linha.append(info, valor, remover);
+      lista.appendChild(linha);
+    });
+    document.getElementById('totalGastos').textContent = formatarMoeda(total);
+    renderizarGraficoGastos();
+    const addBtn = document.getElementById('addGastoBtn');
+    const upBtn = document.getElementById('upgradeGastosBtn');
+    if (!isPremium && gastos.length >= MAX_GASTOS_FREE) {
+      addBtn.style.display = 'none';
+      upBtn.style.display = 'block';
+    } else {
+      addBtn.style.display = 'block';
+      upBtn.style.display = 'none';
+    }
+    if (salvar) {
+      localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
+      registrarAtualizacao();
+    }
+  }
+
+  document.getElementById('addGastoBtn').addEventListener('click', () => {
+    if (!isPremium && gastos.length >= MAX_GASTOS_FREE) { abrirModal(); return; }
+    const desc = document.getElementById('descricaoGasto').value.trim();
+    const valor = parseValorMonetario(document.getElementById('valorGasto').value);
+    if (!desc || isNaN(valor) || valor <= 0) return alert('Preencha corretamente. O valor aceita vírgula (ex: 25,50).');
+    gastos.push({
+      descricao: desc.slice(0, 200),
+      valor,
+      categoria: document.getElementById('categoriaGasto').value,
+      criadoEm: new Date().toISOString()
+    });
+    document.getElementById('descricaoGasto').value = '';
+    document.getElementById('valorGasto').value = '';
+    atualizarListaGastos();
+  });
+
+  // Enter em qualquer campo de gasto adiciona.
+  ['descricaoGasto', 'valorGasto'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('addGastoBtn').click();
+    });
+  });
+
+  document.getElementById('upgradeGastosBtn').addEventListener('click', abrirModal);
+
+  // ============ ORÇAMENTO ============
+  document.getElementById('calcOrcamentoBtn').addEventListener('click', () => {
+    const renda = parseValorMonetario(document.getElementById('rendaMensal').value);
+    if (isNaN(renda) || renda <= 0) return alert('Renda inválida.');
+    const regraNome = document.getElementById('regraSelect').value;
+    const regra = REGRAS_ORCAMENTO[regraNome];
+    let html = `<p style="font-weight:600;color:#38bdf8;">${regraNome}</p>`;
+    for (let [cat, perc] of Object.entries(regra)) {
+      html += `<div class="result-item"><span>${cat.charAt(0).toUpperCase()+cat.slice(1)}</span> <strong>${formatarMoeda(renda*perc)}</strong></div>`;
+    }
+    document.getElementById('orcamentoResultado').innerHTML = html;
+  });
+
+  // ============ PREMIUM ============
+  document.getElementById('ativarCodigoBtn').addEventListener('click', () => {
+    const codigo = document.getElementById('codigoInput').value.trim().toUpperCase();
+    const usados = codigosUsados();
+    if (!CODIGOS_PREMIUM[codigo]) return alert('Código inválido.');
+    if (CODIGOS_PREMIUM[codigo] === 'usado' || usados.includes(codigo)) return alert('Código já utilizado.');
+    usados.push(codigo);
+    localStorage.setItem('focusrei_codigos_usados', JSON.stringify(usados));
+    localStorage.setItem('focusrei_premium', 'true');
+    isPremium = true;
+    atualizarStatus();
+    atualizarListaGastos();
+    fecharModal();
+    alert('👑 Premium ativado!');
+  });
+
+  document.getElementById('modalPremium').addEventListener('click', e => {
+    if (e.target.id === 'modalPremium') fecharModal();
+  });
+
+  // ============ INICIALIZAÇÃO ============
+  atualizarStatus();
+  atualizarListaGastos(false); // não grava nada ao abrir
+  atualizarTaxa();
+  atualizarInfoAjustes();
+</script>
+</body>
+</html>
