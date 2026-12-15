@@ -365,6 +365,7 @@
   <div class="tabs" role="tablist" aria-label="Seções do app">
     <button class="tab active" role="tab" aria-selected="true" onclick="mudarAba('gastos', this)">💸 Gastos</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('orcamento', this)">📊 Orçamento</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('contas', this)">📅 Contas</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('simulador', this)">📈 Investir</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('livros', this)">📚 Livros</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('ajustes', this)">⚙️ Ajustes</button>
@@ -414,6 +415,32 @@
       <input type="text" inputmode="decimal" id="rendaMensal" placeholder="Ex: 5000 ou 5.000,50">
       <button id="calcOrcamentoBtn">Calcular Orçamento</button>
       <div id="orcamentoResultado" class="result-box"></div>
+    </div>
+  </div>
+
+  <!-- ABA CONTAS -->
+  <div id="tab-contas" class="tab-content" style="display:none;">
+    <div class="card">
+      <h3>📅 Contas a pagar</h3>
+      <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Agende contas fixas ou avulsas. Pagar uma conta registra o gasto automaticamente.</p>
+      <input type="text" id="contaDescricao" placeholder="Descrição (ex: Internet)" maxlength="80" aria-label="Descrição da conta">
+      <input type="text" id="contaValor" inputmode="decimal" placeholder="Valor (ex: 99,90)" aria-label="Valor da conta">
+      <select id="contaCategoria" aria-label="Categoria da conta"></select>
+      <input type="date" id="contaData" aria-label="Primeiro vencimento">
+      <select id="contaRepeticao" aria-label="Repetição">
+        <option value="unica">Uma vez</option>
+        <option value="mensal">Todo mês</option>
+      </select>
+      <button id="addContaBtn">Agendar Conta</button>
+    </div>
+    <div class="card">
+      <h3>🗓 Vencimentos do mês</h3>
+      <input type="month" id="mesContas" aria-label="Mês das contas">
+      <div id="listaContas"></div>
+    </div>
+    <div class="card">
+      <h3>📌 Agendamentos</h3>
+      <div id="seriesContas"></div>
     </div>
   </div>
 
@@ -630,7 +657,8 @@
         descricao: g.descricao.trim().slice(0, 200),
         valor: Number(g.valor),
         categoria: CATEGORIAS[g.categoria] ? g.categoria : 'outros', // backups antigos viram "Outros"
-        criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null
+        criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null,
+        contaRef: typeof g.contaRef === 'string' && /^[a-zA-Z0-9_-]{1,100}:\d{4}-\d{2}-\d{2}$/.test(g.contaRef) ? g.contaRef : null
       }));
   }
 
@@ -676,6 +704,7 @@
   let premiumNuvem = false; // assinatura ativa lida do servidor
   let gastos = normalizarGastos(lerGastosSalvos());
   let metas = normalizarMetas(lerMetasSalvas());
+  let contas = normalizarContas(lerContasSalvas());
 
   // ============ NAVEGAÇÃO ============
   function mudarAba(aba, el) {
@@ -688,6 +717,7 @@
     document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
     document.getElementById('tab-' + aba).style.display = 'block';
     if (aba === 'ajustes') atualizarInfoAjustes();
+    if (aba === 'contas') renderizarContas();
   }
 
   function abrirModal() {
@@ -771,12 +801,13 @@
   // ============ BACKUP ============
   function montarBackup() {
     return {
-      versao: '1.4.0',
+      versao: '1.5.0',
       data: new Date().toISOString(),
       focusrei_premium: localStorage.getItem('focusrei_premium') || 'false',
       focusrei_gastos: localStorage.getItem('focusrei_gastos') || '[]',
       focusrei_codigos_usados: localStorage.getItem('focusrei_codigos_usados') || '[]',
       focusrei_metas: localStorage.getItem('focusrei_metas') || '[]',
+      focusrei_contas: localStorage.getItem('focusrei_contas') || '[]',
       focusrei_tema: localStorage.getItem('focusrei_tema') || 'dark',
       ultimaAtualizacao: localStorage.getItem('focusrei_ultima_atualizacao') || null
     };
@@ -841,6 +872,17 @@
       } catch { metas = null; }
     }
 
+    // v1.5+: contas agendadas.
+    let contasBackup = null;
+    if (backup.focusrei_contas !== undefined) {
+      try {
+        const lista = typeof backup.focusrei_contas === 'string'
+          ? JSON.parse(backup.focusrei_contas)
+          : backup.focusrei_contas;
+        contasBackup = Array.isArray(lista) ? normalizarContas(lista) : null;
+      } catch { contasBackup = null; }
+    }
+
     return {
       gastos: normalizarGastos(gastosDoBackup || []),
       premium: backup.focusrei_premium === 'true' || backup.focusrei_premium === true,
@@ -849,6 +891,7 @@
         : null,
       codigos,
       metas,
+      contas: contasBackup,
       tema: TEMAS.includes(backup.focusrei_tema) ? backup.focusrei_tema : null
     };
   }
@@ -863,6 +906,10 @@
       metas = dados.metas;
       localStorage.setItem('focusrei_metas', JSON.stringify(metas));
     }
+    if (dados.contas) {
+      contas = dados.contas;
+      localStorage.setItem('focusrei_contas', JSON.stringify(contas));
+    }
     if (dados.tema) aplicarTema(dados.tema);
 
     gastos = dados.gastos;
@@ -872,6 +919,7 @@
     atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
     atualizarInfoAjustes();
     renderizarMetas();
+    renderizarContas();
   }
 
   function importarBackup(event) {
@@ -1206,6 +1254,203 @@
     });
   });
 
+  // ============ CONTAS A PAGAR ============
+  function lerContasSalvas() {
+    try {
+      const lista = JSON.parse(localStorage.getItem('focusrei_contas') || '[]');
+      return Array.isArray(lista) ? lista : [];
+    } catch { return []; }
+  }
+
+  function normalizarContas(lista) {
+    if (!Array.isArray(lista)) return [];
+    return lista
+      .filter(c => c && typeof c.descricao === 'string' && c.descricao.trim()
+        && Number.isFinite(Number(c.valor)) && Number(c.valor) > 0
+        && typeof c.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.data))
+      .map(c => ({
+        id: typeof c.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(c.id) ? c.id : gerarId(),
+        descricao: c.descricao.trim().slice(0, 80),
+        valor: Number(c.valor),
+        categoria: CATEGORIAS[c.categoria] ? c.categoria : 'outros',
+        data: c.data,
+        repeticao: c.repeticao === 'mensal' ? 'mensal' : 'unica'
+      }));
+  }
+
+  function salvarContas() {
+    localStorage.setItem('focusrei_contas', JSON.stringify(contas));
+  }
+
+  function dataHoje() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function dataCurta(iso) {
+    const [, mes, dia] = iso.split('-');
+    return dia + '/' + mes;
+  }
+
+  // Pura: dia do vencimento ajustado ao tamanho do mês (31/01 vira 28/02 ou 29/02).
+  function vencimentoNoMes(conta, mes) {
+    const [ano, m] = mes.split('-').map(Number);
+    const dia = Number(conta.data.slice(8, 10));
+    const ultimoDia = new Date(ano, m, 0).getDate();
+    return mes + '-' + String(Math.min(dia, ultimoDia)).padStart(2, '0');
+  }
+
+  // Pura: quais contas vencem no mês informado.
+  function ocorrenciasDeContas(lista, mes) {
+    const ocorrencias = [];
+    lista.forEach(c => {
+      if (c.repeticao === 'unica') {
+        if (c.data.slice(0, 7) === mes) ocorrencias.push({ ...c, vencimento: c.data, ref: c.id + ':' + c.data });
+      } else if (mes >= c.data.slice(0, 7)) {
+        const vencimento = vencimentoNoMes(c, mes);
+        ocorrencias.push({ ...c, vencimento, ref: c.id + ':' + vencimento });
+      }
+    });
+    return ocorrencias.sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  }
+
+  function pagarConta(ocorrencia) {
+    if (gastos.some(g => g.contaRef === ocorrencia.ref)) return;
+    if (!confirm(`Registrar o gasto "${ocorrencia.descricao}" de ${formatarMoeda(ocorrencia.valor)}?`)) return;
+    gastos.push({
+      descricao: ocorrencia.descricao,
+      valor: ocorrencia.valor,
+      categoria: ocorrencia.categoria,
+      criadoEm: new Date().toISOString(),
+      contaRef: ocorrencia.ref
+    });
+    atualizarListaGastos();
+    renderizarContas();
+    alert('✅ Conta registrada nos gastos.');
+  }
+
+  function renderizarContas() {
+    const mes = document.getElementById('mesContas').value || dataHoje().slice(0, 7);
+    const lista = document.getElementById('listaContas');
+    lista.innerHTML = '';
+    const ocorrencias = ocorrenciasDeContas(contas, mes);
+
+    if (ocorrencias.length === 0) {
+      const vazio = document.createElement('p');
+      vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:12px 0;';
+      vazio.textContent = 'Nenhuma conta agendada para este mês.';
+      lista.appendChild(vazio);
+    }
+
+    ocorrencias.forEach(o => {
+      const pago = gastos.some(g => g.contaRef === o.ref);
+      const atrasada = !pago && o.vencimento < dataHoje();
+
+      const linha = document.createElement('div');
+      linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
+
+      const info = document.createElement('div');
+      info.style.cssText = 'flex:1;min-width:0;';
+      const nome = document.createElement('span');
+      nome.textContent = (CATEGORIAS[o.categoria]?.emoji || '📦') + ' ' + o.descricao;
+      const detalhe = document.createElement('small');
+      detalhe.style.cssText = 'display:block;color:#8b92a5;font-size:0.7rem;';
+      detalhe.textContent = dataCurta(o.vencimento) + ' · ' + (pago ? 'Pago' : atrasada ? 'Atrasada' : 'Pendente') + ' · ' + (o.repeticao === 'mensal' ? 'Mensal' : 'Uma vez');
+      info.append(nome, detalhe);
+
+      const valor = document.createElement('span');
+      valor.textContent = formatarMoeda(o.valor);
+
+      linha.append(info, valor);
+
+      if (pago) {
+        const ok = document.createElement('span');
+        ok.textContent = '✅';
+        linha.appendChild(ok);
+      } else {
+        const pagar = document.createElement('button');
+        pagar.textContent = 'Pagar';
+        pagar.style.cssText = 'width:auto;padding:4px 10px;margin:0;font-size:0.75rem;';
+        pagar.addEventListener('click', () => pagarConta(o));
+        linha.appendChild(pagar);
+      }
+      lista.appendChild(linha);
+    });
+
+    const series = document.getElementById('seriesContas');
+    series.innerHTML = '';
+    if (contas.length === 0) {
+      const vazio = document.createElement('p');
+      vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:8px 0;';
+      vazio.textContent = 'Nenhum agendamento cadastrado.';
+      series.appendChild(vazio);
+      return;
+    }
+    contas.forEach(c => {
+      const linha = document.createElement('div');
+      linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
+
+      const info = document.createElement('div');
+      info.style.cssText = 'flex:1;min-width:0;';
+      const nome = document.createElement('span');
+      nome.textContent = c.descricao;
+      const detalhe = document.createElement('small');
+      detalhe.style.cssText = 'display:block;color:#8b92a5;font-size:0.7rem;';
+      detalhe.textContent = (c.repeticao === 'mensal' ? 'Mensal desde ' : 'Uma vez em ') + dataCurta(c.data) + ' · ' + formatarMoeda(c.valor);
+      info.append(nome, detalhe);
+
+      const remover = document.createElement('button');
+      remover.textContent = '🗑️';
+      remover.className = 'danger';
+      remover.setAttribute('aria-label', 'Remover agendamento: ' + c.descricao);
+      remover.style.cssText = 'width:auto;padding:4px 10px;margin:0;';
+      remover.addEventListener('click', () => {
+        if (!confirm(`Remover o agendamento "${c.descricao}"? Os gastos já registrados serão mantidos.`)) return;
+        contas = contas.filter(x => x.id !== c.id);
+        salvarContas();
+        renderizarContas();
+      });
+
+      linha.append(info, remover);
+      series.appendChild(linha);
+    });
+  }
+
+  function preencherCategorias() {
+    const select = document.getElementById('contaCategoria');
+    Object.entries(CATEGORIAS).forEach(([chave, c]) => {
+      const opt = document.createElement('option');
+      opt.value = chave;
+      opt.textContent = c.emoji + ' ' + c.nome;
+      select.appendChild(opt);
+    });
+  }
+
+  document.getElementById('addContaBtn').addEventListener('click', () => {
+    const descricao = document.getElementById('contaDescricao').value.trim();
+    const valor = parseValorMonetario(document.getElementById('contaValor').value);
+    const categoria = document.getElementById('contaCategoria').value;
+    const data = document.getElementById('contaData').value;
+    const repeticao = document.getElementById('contaRepeticao').value;
+    if (!descricao || isNaN(valor) || valor <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+      return alert('Preencha descrição, valor e data.');
+    }
+    contas.push({
+      id: gerarId(),
+      descricao: descricao.slice(0, 80),
+      valor,
+      categoria: CATEGORIAS[categoria] ? categoria : 'outros',
+      data,
+      repeticao: repeticao === 'mensal' ? 'mensal' : 'unica'
+    });
+    salvarContas();
+    document.getElementById('contaDescricao').value = '';
+    document.getElementById('contaValor').value = '';
+    renderizarContas();
+  });
+
+  document.getElementById('mesContas').addEventListener('change', renderizarContas);
+
   // ============ ORÇAMENTO ============
   document.getElementById('calcOrcamentoBtn').addEventListener('click', () => {
     const renda = parseValorMonetario(document.getElementById('rendaMensal').value);
@@ -1422,6 +1667,10 @@
   atualizarTaxa();
   atualizarInfoAjustes();
   renderizarMetas();
+  preencherCategorias();
+  document.getElementById('mesContas').value = dataHoje().slice(0, 7);
+  document.getElementById('contaData').value = dataHoje();
+  renderizarContas();
   capturarSessaoDaUrl();
   atualizarNuvemUI();
   if (lerSessao()) verificarPremiumNuvem();

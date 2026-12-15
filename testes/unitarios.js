@@ -194,6 +194,7 @@ teste('validarBackup aceita backup completo', () => {
     ultimaAtualizacao: '2024-01-01T00:00:00.000Z',
     focusrei_codigos_usados: JSON.stringify(['FOCUS-8X2K']),
     focusrei_metas: JSON.stringify([{ id: 'm1', nome: 'Viagem', valor: 5000, investido: 1000 }]),
+    focusrei_contas: JSON.stringify([{ id: 'c1', descricao: 'Luz', valor: 80, data: '2024-01-05' }]),
     focusrei_tema: 'ocean'
   });
   igual(r.gastos.length, 1);
@@ -201,6 +202,7 @@ teste('validarBackup aceita backup completo', () => {
   igual(r.ultima, '2024-01-01T00:00:00.000Z');
   igual(r.codigos, ['FOCUS-8X2K']);
   igual(r.metas.length, 1);
+  igual(r.contas.length, 1);
   igual(r.tema, 'ocean');
 });
 
@@ -211,6 +213,7 @@ teste('validarBackup compatível com backup antigo (v1.2)', () => {
   igual(r.ultima, null);
   igual(r.codigos, null);
   igual(r.metas, null);
+  igual(r.contas, null);
   igual(r.tema, null);
 });
 
@@ -224,6 +227,40 @@ teste('extrairSessaoDoHash lê tokens do link mágico', () => {
 teste('extrairSessaoDoHash ignora hash sem token', () => {
   igual(contexto.extrairSessaoDoHash('#foo=1'), null);
   igual(contexto.extrairSessaoDoHash(''), null);
+});
+
+teste('vencimentoNoMes ajusta o dia ao tamanho do mês', () => {
+  const conta = { data: '2024-01-31' };
+  igual(contexto.vencimentoNoMes(conta, '2024-02'), '2024-02-29');
+  igual(contexto.vencimentoNoMes(conta, '2023-02'), '2023-02-28');
+  igual(contexto.vencimentoNoMes(conta, '2024-04'), '2024-04-30');
+  igual(contexto.vencimentoNoMes(conta, '2024-05'), '2024-05-31');
+});
+
+teste('ocorrenciasDeContas respeita o mês e gera refs', () => {
+  const lista = [
+    { id: 'c1', descricao: 'Internet', valor: 100, categoria: 'outros', data: '2024-03-10', repeticao: 'mensal' },
+    { id: 'c2', descricao: 'Seguro', valor: 50, categoria: 'outros', data: '2024-05-05', repeticao: 'unica' }
+  ];
+  igual(contexto.ocorrenciasDeContas(lista, '2024-02').length, 0, 'mensal antes do início não deve ocorrer');
+  const abril = contexto.ocorrenciasDeContas(lista, '2024-04');
+  igual(abril.length, 1);
+  igual(abril[0].ref, 'c1:2024-04-10');
+  const maio = contexto.ocorrenciasDeContas(lista, '2024-05');
+  igual(maio.length, 2);
+  igual(maio.map(o => o.id), ['c2', 'c1'], 'ordenado por vencimento');
+});
+
+teste('normalizarContas descarta inválidas e aplica padrões', () => {
+  const r = contexto.normalizarContas([
+    { descricao: 'Luz', valor: '80', data: '2024-01-05' },
+    { descricao: '', valor: 10, data: '2024-01-05' },
+    { descricao: 'X', valor: 10, data: 'data-ruim' }
+  ]);
+  igual(r.length, 1);
+  igual(r[0].valor, 80);
+  igual(r[0].repeticao, 'unica');
+  igual(r[0].categoria, 'outros');
 });
 
 // ---------- resumo ----------
