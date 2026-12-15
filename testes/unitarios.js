@@ -222,7 +222,13 @@ teste('extrairSessaoDoHash lê tokens do link mágico', () => {
   const s = contexto.extrairSessaoDoHash('#access_token=abc&refresh_token=def&expires_in=3600&token_type=bearer');
   igual(s.access, 'abc');
   igual(s.refresh, 'def');
+  igual(s.recuperacao, null);
   verdade(s.expira > Date.now(), 'expira deveria ser no futuro');
+});
+
+teste('extrairSessaoDoHash identifica link de recuperação de senha', () => {
+  const s = contexto.extrairSessaoDoHash('#access_token=abc&refresh_token=def&type=recovery');
+  igual(s.recuperacao, 'recovery');
 });
 
 teste('extrairSessaoDoHash ignora hash sem token', () => {

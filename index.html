@@ -530,6 +530,13 @@
         <button id="nuvemEntrarBtn">Entrar</button>
         <button id="nuvemCriarBtn" class="premium">Criar conta</button>
         <button id="nuvemLinkBtn" style="background:rgba(255,255,255,0.1); color:#e2e8f0;">✉️ Entrar por link no e-mail</button>
+        <button id="nuvemEsqueciBtn" style="background:transparent; color:#94a3b8; text-transform:none; font-weight:500; font-size:0.8rem; text-decoration:underline;">Esqueci minha senha</button>
+      </div>
+      <div id="nuvemRecuperacao" style="display:none;">
+        <p style="font-size:0.85rem; margin-bottom:12px;">Defina uma nova senha para <strong id="nuvemRecuperacaoEmail"></strong></p>
+        <input type="password" id="nuvemNovaSenha" placeholder="Nova senha (mínimo 6)" aria-label="Nova senha" autocomplete="new-password">
+        <input type="password" id="nuvemNovaSenha2" placeholder="Repita a nova senha" aria-label="Confirmação da nova senha" autocomplete="new-password">
+        <button id="nuvemSalvarSenhaBtn">Salvar nova senha</button>
       </div>
       <div id="nuvemLogado" style="display:none;">
         <p style="font-size:0.85rem; margin-bottom:12px;">Conectado como <strong id="nuvemUsuario"></strong></p>
@@ -778,7 +785,8 @@
     return {
       access,
       refresh: params.get('refresh_token'),
-      expira: Date.now() + (Number(params.get('expires_in')) || 3600) * 1000
+      expira: Date.now() + (Number(params.get('expires_in')) || 3600) * 1000,
+      recuperacao: params.get('type') === 'recovery' ? 'recovery' : null
     };
   }
 
@@ -1524,6 +1532,16 @@
     }
   }
 
+  // Quando o link de redefinição abre o app, mostra a tela de nova senha.
+  function abrirRecuperacao() {
+    const sessao = lerSessao();
+    if (!sessao || !sessao.recuperacao) return;
+    document.getElementById('nuvemDeslogado').style.display = 'none';
+    document.getElementById('nuvemLogado').style.display = 'none';
+    document.getElementById('nuvemRecuperacao').style.display = 'block';
+    document.getElementById('nuvemRecuperacaoEmail').textContent = dadosDaSessao(sessao).email || 'sua conta';
+  }
+
   async function apiNuvem(caminho, opcoes = {}) {
     const resp = await fetch(NUVEM.url + caminho, {
       ...opcoes,
@@ -1698,6 +1716,47 @@
     } catch { /* sem internet ou sem tabela: mantém o estado local */ }
   }
 
+  document.getElementById('nuvemEsqueciBtn').addEventListener('click', async () => {
+    const email = document.getElementById('nuvemEmail').value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return statusNuvem('Digite seu e-mail para receber o link de redefinição.', true);
+    if (!/^https?:$/.test(location.protocol)) return statusNuvem('Abra o app pelo site publicado (https) para redefinir a senha.', true);
+    statusNuvem('Enviando link de redefinição...');
+    try {
+      await apiNuvem('/auth/v1/recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+      statusNuvem('✅ Se este e-mail tiver conta, enviamos um link para redefinir a senha.');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  });
+
+  document.getElementById('nuvemSalvarSenhaBtn').addEventListener('click', async () => {
+    const senha = document.getElementById('nuvemNovaSenha').value;
+    const confirmar = document.getElementById('nuvemNovaSenha2').value;
+    if (senha.length < 6) return statusNuvem('A senha precisa ter pelo menos 6 caracteres.', true);
+    if (senha !== confirmar) return statusNuvem('As senhas não coincidem.', true);
+    try {
+      const sessao = await sessaoAtiva();
+      if (!sessao) throw new Error('Link expirado. Solicite outro.');
+      await apiNuvem('/auth/v1/user', {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + sessao.access },
+        body: JSON.stringify({ password: senha })
+      });
+      delete sessao.recuperacao;
+      salvarSessao(sessao);
+      document.getElementById('nuvemRecuperacao').style.display = 'none';
+      document.getElementById('nuvemNovaSenha').value = '';
+      document.getElementById('nuvemNovaSenha2').value = '';
+      atualizarNuvemUI();
+      statusNuvem('✅ Senha alterada com sucesso.');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  });
+
   document.getElementById('nuvemSairBtn').addEventListener('click', () => {
     salvarSessao(null);
     premiumNuvem = false;
@@ -1869,6 +1928,7 @@
   renderizarContas();
   capturarSessaoDaUrl();
   atualizarNuvemUI();
+  abrirRecuperacao();
   if (lerSessao()) {
     verificarPremiumNuvem();
     agendarSync();
