@@ -9,6 +9,8 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 - 📈 **Regras de orçamento** (50-30-20, 70-20-10, entre outras)
 - 🧮 **Simulador de investimentos** (juros compostos, IR regressivo)
 - 📚 Curadoria de livros de educação financeira
+- 🎯 **Metas financeiras** com aportes e barra de progresso
+- 🎨 **Temas** claro, escuro e oceano
 - 💾 **Backup e restauração** em JSON (exportar, importar, limpar dados)
 - 👑 Modo Premium (códigos de ativação)
 

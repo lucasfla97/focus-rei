@@ -273,6 +273,53 @@
       border-radius: 4px;
       transition: width 0.4s ease;
     }
+    .theme-dots { display: flex; gap: 6px; }
+    .theme-dot {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+      padding: 0; margin: 0; transition: border-color 0.2s;
+    }
+    .theme-dot:hover { transform: none; box-shadow: none; }
+    .theme-dot.active { border-color: #f0c45a; }
+    .theme-dot[data-tema="dark"] { background: #0f172a; }
+    .theme-dot[data-tema="light"] { background: #e2e8f0; }
+    .theme-dot[data-tema="ocean"] { background: linear-gradient(135deg, #020617, #38bdf8); }
+    .meta-item {
+      background: rgba(52,211,153,0.08);
+      border: 1px solid rgba(52,211,153,0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .meta-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 6px; font-size: 0.82rem; font-weight: 700;
+    }
+    .meta-bar { height: 6px; background: rgba(0,0,0,0.3); border-radius: 10px; overflow: hidden; }
+    .meta-bar i { display: block; height: 100%; background: linear-gradient(90deg, #34d399, #0ea472); border-radius: 10px; }
+    .meta-acoes { display: flex; gap: 6px; }
+    .meta-acoes button { width: auto; padding: 3px 8px; margin: 0; font-size: 0.7rem; text-transform: none; }
+
+    /* Temas */
+    body[data-theme="light"] {
+      background: radial-gradient(circle at 20% 20%, #eef2f8, #dbe2ec);
+      color: #1c2430;
+    }
+    body[data-theme="light"] .app { background: rgba(255,255,255,0.88); box-shadow: 0 30px 60px rgba(30,40,60,0.18), 0 0 0 1px rgba(0,0,0,0.06); }
+    body[data-theme="light"] .card { background: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.08); }
+    body[data-theme="light"] .card h3 { color: #14202e; }
+    body[data-theme="light"] .tabs { background: rgba(0,0,0,0.05); }
+    body[data-theme="light"] .tab { color: #5b6779; }
+    body[data-theme="light"] .tab.active { background: rgba(56,189,248,0.18); color: #0369a1; }
+    body[data-theme="light"] .status-badge { background: rgba(0,0,0,0.04); border-color: rgba(0,0,0,0.1); }
+    body[data-theme="light"] input,
+    body[data-theme="light"] select { background: rgba(255,255,255,0.85); color: #14202e; border-color: rgba(0,0,0,0.15); }
+    body[data-theme="light"] .result-box { background: rgba(0,0,0,0.04); }
+    body[data-theme="light"] .livro-card { background: rgba(0,0,0,0.03); border-color: rgba(0,0,0,0.08); }
+    body[data-theme="light"] .livro-info h4 { color: #14202e; }
+    body[data-theme="light"] .modal-content { background: rgba(255,255,255,0.96); }
+    body[data-theme="ocean"] { background: radial-gradient(circle at 20% 20%, #06233f, #01060f); }
+    body[data-theme="ocean"] .app { border: 1px solid rgba(56,189,248,0.25); }
     @media (max-width: 480px) {
       .app { border-radius: 28px; }
       .header { padding: 16px; }
@@ -294,8 +341,15 @@
       <span>👑</span>
       <h1>Focus Rei</h1>
     </div>
-    <div id="statusBadge" class="status-badge">
-      🆓 <span>Versão Gratuita</span>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <div class="theme-dots" role="group" aria-label="Tema visual">
+        <button class="theme-dot active" data-tema="dark" aria-label="Tema escuro"></button>
+        <button class="theme-dot" data-tema="light" aria-label="Tema claro"></button>
+        <button class="theme-dot" data-tema="ocean" aria-label="Tema oceano"></button>
+      </div>
+      <div id="statusBadge" class="status-badge">
+        🆓 <span>Versão Gratuita</span>
+      </div>
     </div>
   </div>
 
@@ -390,6 +444,13 @@
         <button class="premium" onclick="abrirModal()">Quero o Focus Rei Premium</button>
       </div>
     </div>
+    <div class="card">
+      <h3>🎯 Metas Financeiras</h3>
+      <div id="metasContainer"></div>
+      <input type="text" id="metaNome" placeholder="Nome da meta (ex: Reserva de emergência)" maxlength="60" aria-label="Nome da meta">
+      <input type="text" id="metaValor" inputmode="decimal" placeholder="Valor alvo (R$)" aria-label="Valor alvo da meta">
+      <button id="addMetaBtn" class="premium">+ Criar Meta</button>
+    </div>
   </div>
 
   <!-- ABA LIVROS -->
@@ -442,6 +503,7 @@
       <div style="margin-top:20px; padding:12px; background:rgba(0,0,0,0.2); border-radius:12px; font-size:0.8rem; color:#94a3b8;">
         <strong>Status atual:</strong><br>
         • Gastos salvos: <span id="infoQtdGastos">0</span><br>
+        • Metas criadas: <span id="infoQtdMetas">0</span><br>
         • Premium: <span id="infoPremium">Não</span><br>
         • Última atualização: <span id="infoUltimaAtualizacao">—</span>
       </div>
@@ -554,8 +616,35 @@
     } catch { return []; }
   }
 
+  const TEMAS = ['dark', 'light', 'ocean'];
+
+  function gerarId() {
+    return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function lerMetasSalvas() {
+    try {
+      const lista = JSON.parse(localStorage.getItem('focusrei_metas') || '[]');
+      return Array.isArray(lista) ? lista : [];
+    } catch { return []; }
+  }
+
+  function normalizarMetas(lista) {
+    if (!Array.isArray(lista)) return [];
+    return lista
+      .filter(m => m && typeof m.nome === 'string' && m.nome.trim()
+        && Number.isFinite(Number(m.valor)) && Number(m.valor) > 0)
+      .map(m => ({
+        id: typeof m.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(m.id) ? m.id : gerarId(),
+        nome: m.nome.trim().slice(0, 60),
+        valor: Number(m.valor),
+        investido: Math.max(0, Number(m.investido) || 0)
+      }));
+  }
+
   let isPremium = localStorage.getItem('focusrei_premium') === 'true';
   let gastos = normalizarGastos(lerGastosSalvos());
+  let metas = normalizarMetas(lerMetasSalvas());
 
   // ============ NAVEGAÇÃO ============
   function mudarAba(aba, el) {
@@ -582,6 +671,19 @@
     if (e.key === 'Escape') fecharModal();
   });
 
+  function aplicarTema(tema, salvar = true) {
+    const escolhido = TEMAS.includes(tema) ? tema : 'dark';
+    document.body.setAttribute('data-theme', escolhido);
+    document.querySelectorAll('.theme-dot').forEach(dot => {
+      dot.classList.toggle('active', dot.dataset.tema === escolhido);
+    });
+    if (salvar) localStorage.setItem('focusrei_tema', escolhido);
+  }
+
+  document.querySelectorAll('.theme-dot').forEach(dot => {
+    dot.addEventListener('click', () => aplicarTema(dot.dataset.tema));
+  });
+
   function atualizarStatus() {
     const badge = document.getElementById('statusBadge');
     if (isPremium) {
@@ -596,11 +698,13 @@
   // ============ BACKUP ============
   function exportarBackup() {
     const backup = {
-      versao: '1.3.0',
+      versao: '1.4.0',
       data: new Date().toISOString(),
       focusrei_premium: localStorage.getItem('focusrei_premium') || 'false',
       focusrei_gastos: localStorage.getItem('focusrei_gastos') || '[]',
       focusrei_codigos_usados: localStorage.getItem('focusrei_codigos_usados') || '[]',
+      focusrei_metas: localStorage.getItem('focusrei_metas') || '[]',
+      focusrei_tema: localStorage.getItem('focusrei_tema') || 'dark',
       ultimaAtualizacao: localStorage.getItem('focusrei_ultima_atualizacao') || null
     };
     
@@ -664,6 +768,17 @@
             codigosValidados = Array.isArray(lista) ? lista.filter(c => typeof c === 'string') : null;
           } catch { codigosValidados = null; }
         }
+        // v1.4+: metas e tema (backups antigos não têm esses campos e mantêm o estado atual).
+        const metasValidadas = (() => {
+          if (backup.focusrei_metas === undefined) return null;
+          try {
+            const lista = typeof backup.focusrei_metas === 'string'
+              ? JSON.parse(backup.focusrei_metas)
+              : backup.focusrei_metas;
+            return Array.isArray(lista) ? normalizarMetas(lista) : null;
+          } catch { return null; }
+        })();
+        const temaValidado = TEMAS.includes(backup.focusrei_tema) ? backup.focusrei_tema : null;
 
         if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais. Continuar?')) return;
 
@@ -671,6 +786,11 @@
         localStorage.setItem('focusrei_premium', premiumValidado ? 'true' : 'false');
         if (ultimaValidada) localStorage.setItem('focusrei_ultima_atualizacao', ultimaValidada);
         if (codigosValidados) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(codigosValidados));
+        if (metasValidadas) {
+          metas = metasValidadas;
+          localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+        }
+        if (temaValidado) aplicarTema(temaValidado);
 
         gastos = gastosValidados;
         isPremium = premiumValidado;
@@ -678,6 +798,7 @@
         atualizarStatus();
         atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
         atualizarInfoAjustes();
+        renderizarMetas();
 
         alert('✅ Backup restaurado com sucesso!');
       } catch (erro) {
@@ -696,21 +817,27 @@
     localStorage.removeItem('focusrei_gastos');
     localStorage.removeItem('focusrei_premium');
     localStorage.removeItem('focusrei_ultima_atualizacao');
+    localStorage.removeItem('focusrei_metas');
+    localStorage.removeItem('focusrei_tema');
     // Mantém 'focusrei_codigos_usados': um código pago não pode ser reutilizado
     // só porque os dados locais foram apagados.
-    
+
     gastos = [];
+    metas = [];
     isPremium = false;
-    
+    aplicarTema('dark', false);
+
     atualizarStatus();
     atualizarListaGastos(false);
     atualizarInfoAjustes();
+    renderizarMetas();
     
     alert('🧹 Todos os dados foram apagados.');
   }
 
   function atualizarInfoAjustes() {
     document.getElementById('infoQtdGastos').textContent = gastos.length;
+    document.getElementById('infoQtdMetas').textContent = metas.length;
     document.getElementById('infoPremium').textContent = isPremium ? 'Sim 👑' : 'Não';
     const ultima = localStorage.getItem('focusrei_ultima_atualizacao');
     document.getElementById('infoUltimaAtualizacao').textContent = ultima 
@@ -899,6 +1026,102 @@
 
   document.getElementById('upgradeGastosBtn').addEventListener('click', abrirModal);
 
+  // ============ METAS ============
+  function salvarMetas() {
+    localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+  }
+
+  function renderizarMetas() {
+    const container = document.getElementById('metasContainer');
+    container.innerHTML = '';
+    if (metas.length === 0) {
+      const vazio = document.createElement('p');
+      vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:8px 0 12px;';
+      vazio.textContent = 'Nenhuma meta criada ainda.';
+      container.appendChild(vazio);
+      return;
+    }
+    metas.forEach(meta => {
+      const percentual = Math.min(meta.investido / meta.valor * 100, 100);
+      const concluida = percentual >= 100;
+
+      const item = document.createElement('div');
+      item.className = 'meta-item';
+
+      const cabecalho = document.createElement('div');
+      cabecalho.className = 'meta-head';
+      const nome = document.createElement('span');
+      nome.textContent = (concluida ? '✅ ' : '🎯 ') + meta.nome;
+
+      const direita = document.createElement('span');
+      direita.style.cssText = 'display:flex; gap:6px; align-items:center; flex-wrap:wrap;';
+      const valores = document.createElement('span');
+      valores.style.color = '#34d399';
+      valores.textContent = `${formatarMoeda(meta.investido)} / ${formatarMoeda(meta.valor)}`;
+
+      const acoes = document.createElement('span');
+      acoes.className = 'meta-acoes';
+
+      if (!concluida) {
+        const aportar = document.createElement('button');
+        aportar.textContent = '+ aportar';
+        aportar.className = 'secondary';
+        aportar.addEventListener('click', () => {
+          const entrada = prompt(`Quanto aportar em "${meta.nome}"? (R$)`);
+          if (entrada === null) return;
+          const valor = parseValorMonetario(entrada);
+          if (isNaN(valor) || valor <= 0) return alert('Valor inválido.');
+          meta.investido = Math.round((meta.investido + valor) * 100) / 100;
+          salvarMetas();
+          renderizarMetas();
+          if (meta.investido >= meta.valor) alert(`🏆 Meta "${meta.nome}" concluída!`);
+        });
+        acoes.appendChild(aportar);
+      }
+
+      const remover = document.createElement('button');
+      remover.textContent = '🗑️';
+      remover.className = 'danger';
+      remover.setAttribute('aria-label', `Remover meta: ${meta.nome}`);
+      remover.addEventListener('click', () => {
+        if (!confirm(`Remover a meta "${meta.nome}"?`)) return;
+        metas = metas.filter(m => m.id !== meta.id);
+        salvarMetas();
+        renderizarMetas();
+      });
+      acoes.appendChild(remover);
+
+      direita.append(valores, acoes);
+      cabecalho.append(nome, direita);
+
+      const barra = document.createElement('div');
+      barra.className = 'meta-bar';
+      const preenchimento = document.createElement('i');
+      preenchimento.style.width = percentual + '%';
+      barra.appendChild(preenchimento);
+
+      item.append(cabecalho, barra);
+      container.appendChild(item);
+    });
+  }
+
+  document.getElementById('addMetaBtn').addEventListener('click', () => {
+    const nome = document.getElementById('metaNome').value.trim();
+    const valor = parseValorMonetario(document.getElementById('metaValor').value);
+    if (!nome || isNaN(valor) || valor <= 0) return alert('Preencha o nome e um valor alvo válido.');
+    metas.push({ id: gerarId(), nome: nome.slice(0, 60), valor, investido: 0 });
+    salvarMetas();
+    document.getElementById('metaNome').value = '';
+    document.getElementById('metaValor').value = '';
+    renderizarMetas();
+  });
+
+  ['metaNome', 'metaValor'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('addMetaBtn').click();
+    });
+  });
+
   // ============ ORÇAMENTO ============
   document.getElementById('calcOrcamentoBtn').addEventListener('click', () => {
     const renda = parseValorMonetario(document.getElementById('rendaMensal').value);
@@ -933,10 +1156,12 @@
   });
 
   // ============ INICIALIZAÇÃO ============
+  aplicarTema(localStorage.getItem('focusrei_tema') || 'dark', false);
   atualizarStatus();
   atualizarListaGastos(false); // não grava nada ao abrir
   atualizarTaxa();
   atualizarInfoAjustes();
+  renderizarMetas();
 </script>
 </body>
 </html>
