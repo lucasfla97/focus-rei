@@ -11,6 +11,7 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 - 📚 Curadoria de livros de educação financeira
 - 🎯 **Metas financeiras** com aportes e barra de progresso
 - 🎨 **Temas** claro, escuro e oceano
+- ☁️ **Conta e nuvem** (Supabase) para backup entre dispositivos
 - 💾 **Backup e restauração** em JSON (exportar, importar, limpar dados)
 - 👑 Modo Premium (códigos de ativação)
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://mpatchwdnbbtiahwuuke.supabase.co; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#0A0E14">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Crect width='120' height='100' rx='22' fill='%230A0E14'/%3E%3Cpath d='M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z' fill='%23F0C45A'/%3E%3Crect x='18' y='80' width='84' height='8' rx='4' fill='%23F0C45A'/%3E%3C/svg%3E">
   <title>Focus Rei • Planejamento Financeiro</title>
@@ -490,6 +490,21 @@
   <!-- ABA AJUSTES (BACKUP) -->
   <div id="tab-ajustes" class="tab-content" style="display:none;">
     <div class="card">
+      <h3>☁️ Conta e nuvem</h3>
+      <div id="nuvemDeslogado">
+        <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Entre com seu e-mail para guardar os dados na nuvem e acessar de outros dispositivos.</p>
+        <input type="email" id="nuvemEmail" placeholder="seu@email.com" aria-label="E-mail da conta">
+        <button id="nuvemEntrarBtn">Entrar / criar conta</button>
+      </div>
+      <div id="nuvemLogado" style="display:none;">
+        <p style="font-size:0.85rem; margin-bottom:12px;">Conectado como <strong id="nuvemUsuario"></strong></p>
+        <button id="nuvemEnviarBtn">⬆️ Enviar para a nuvem</button>
+        <button id="nuvemRestaurarBtn">⬇️ Restaurar da nuvem</button>
+        <button id="nuvemSairBtn" class="danger">Sair</button>
+      </div>
+      <p id="nuvemStatus" style="font-size:0.8rem; color:#94a3b8; margin-top:8px;"></p>
+    </div>
+    <div class="card">
       <h3>⚙️ Ajustes e Backup</h3>
       
       <div class="info-box">
@@ -622,6 +637,11 @@
   }
 
   const TEMAS = ['dark', 'light', 'ocean'];
+  const NUVEM = {
+    url: 'https://mpatchwdnbbtiahwuuke.supabase.co',
+    chave: 'sb_publishable_vseg9YWxhZ6W5EFgxUTXxA_WRT6noye'
+  };
+  const SESSAO_KEY = 'focusrei_sessao';
 
   function gerarId() {
     return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -689,6 +709,48 @@
     dot.addEventListener('click', () => aplicarTema(dot.dataset.tema));
   });
 
+  // ============ SESSÃO DA NUVEM ============
+  function lerSessao() {
+    try {
+      const sessao = JSON.parse(localStorage.getItem(SESSAO_KEY));
+      return sessao && typeof sessao.access === 'string' ? sessao : null;
+    } catch { return null; }
+  }
+
+  function salvarSessao(sessao) {
+    if (sessao) localStorage.setItem(SESSAO_KEY, JSON.stringify(sessao));
+    else localStorage.removeItem(SESSAO_KEY);
+  }
+
+  // Pura: recebe o hash do link mágico e devolve a sessão (testável sem navegador).
+  function extrairSessaoDoHash(hash) {
+    if (!hash || !hash.includes('access_token')) return null;
+    const params = new URLSearchParams(hash.replace(/^#/, ''));
+    const access = params.get('access_token');
+    if (!access) return null;
+    return {
+      access,
+      refresh: params.get('refresh_token'),
+      expira: Date.now() + (Number(params.get('expires_in')) || 3600) * 1000
+    };
+  }
+
+  function capturarSessaoDaUrl() {
+    const sessao = extrairSessaoDoHash(location.hash);
+    if (!sessao) return;
+    salvarSessao(sessao);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  function dadosDaSessao(sessao) {
+    try {
+      const parte = sessao.access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const base64 = parte + '='.repeat((4 - parte.length % 4) % 4);
+      const payload = JSON.parse(atob(base64));
+      return { email: payload.email || '', id: payload.sub || '' };
+    } catch { return { email: '', id: '' }; }
+  }
+
   function atualizarStatus() {
     const badge = document.getElementById('statusBadge');
     if (isPremium) {
@@ -701,8 +763,8 @@
   }
 
   // ============ BACKUP ============
-  function exportarBackup() {
-    const backup = {
+  function montarBackup() {
+    return {
       versao: '1.4.0',
       data: new Date().toISOString(),
       focusrei_premium: localStorage.getItem('focusrei_premium') || 'false',
@@ -712,6 +774,10 @@
       focusrei_tema: localStorage.getItem('focusrei_tema') || 'dark',
       ultimaAtualizacao: localStorage.getItem('focusrei_ultima_atualizacao') || null
     };
+  }
+
+  function exportarBackup() {
+    const backup = montarBackup();
     
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -781,6 +847,27 @@
     };
   }
 
+  // Grava um backup validado no estado local e atualiza a tela.
+  function aplicarBackup(dados) {
+    localStorage.setItem('focusrei_gastos', JSON.stringify(dados.gastos));
+    localStorage.setItem('focusrei_premium', dados.premium ? 'true' : 'false');
+    if (dados.ultima) localStorage.setItem('focusrei_ultima_atualizacao', dados.ultima);
+    if (dados.codigos) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(dados.codigos));
+    if (dados.metas) {
+      metas = dados.metas;
+      localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+    }
+    if (dados.tema) aplicarTema(dados.tema);
+
+    gastos = dados.gastos;
+    isPremium = dados.premium;
+
+    atualizarStatus();
+    atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
+    atualizarInfoAjustes();
+    renderizarMetas();
+  }
+
   function importarBackup(event) {
     const arquivo = event.target.files[0];
     if (!arquivo) return;
@@ -806,24 +893,7 @@
 
       if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais. Continuar?')) return;
 
-      localStorage.setItem('focusrei_gastos', JSON.stringify(dados.gastos));
-      localStorage.setItem('focusrei_premium', dados.premium ? 'true' : 'false');
-      if (dados.ultima) localStorage.setItem('focusrei_ultima_atualizacao', dados.ultima);
-      if (dados.codigos) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(dados.codigos));
-      if (dados.metas) {
-        metas = dados.metas;
-        localStorage.setItem('focusrei_metas', JSON.stringify(metas));
-      }
-      if (dados.tema) aplicarTema(dados.tema);
-
-      gastos = dados.gastos;
-      isPremium = dados.premium;
-
-      atualizarStatus();
-      atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
-      atualizarInfoAjustes();
-      renderizarMetas();
-
+      aplicarBackup(dados);
       alert('✅ Backup restaurado com sucesso!');
     };
     leitor.readAsText(arquivo);
@@ -1163,6 +1233,117 @@
     if (e.target.id === 'modalPremium') fecharModal();
   });
 
+  // ============ CONTA E NUVEM (Supabase) ============
+  function statusNuvem(mensagem, erro = false) {
+    const el = document.getElementById('nuvemStatus');
+    el.textContent = mensagem;
+    el.style.color = erro ? '#ff6b6b' : '#94a3b8';
+  }
+
+  function atualizarNuvemUI() {
+    const sessao = lerSessao();
+    document.getElementById('nuvemDeslogado').style.display = sessao ? 'none' : 'block';
+    document.getElementById('nuvemLogado').style.display = sessao ? 'block' : 'none';
+    if (sessao) {
+      const { email } = dadosDaSessao(sessao);
+      document.getElementById('nuvemUsuario').textContent = email || 'conta conectada';
+    }
+  }
+
+  async function apiNuvem(caminho, opcoes = {}) {
+    const resp = await fetch(NUVEM.url + caminho, {
+      ...opcoes,
+      headers: { apikey: NUVEM.chave, 'Content-Type': 'application/json', ...(opcoes.headers || {}) }
+    });
+    const texto = await resp.text();
+    let dados = null;
+    try { dados = texto ? JSON.parse(texto) : null; } catch { dados = texto; }
+    if (!resp.ok) {
+      const msg = (dados && (dados.msg || dados.message || dados.error_description || dados.hint))
+        || 'Erro na nuvem (' + resp.status + ').';
+      throw new Error(msg);
+    }
+    return dados;
+  }
+
+  async function sessaoAtiva() {
+    let sessao = lerSessao();
+    if (!sessao) return null;
+    if (sessao.expira && Date.now() > sessao.expira - 60000 && sessao.refresh) {
+      try {
+        const r = await apiNuvem('/auth/v1/token?grant_type=refresh_token', {
+          method: 'POST',
+          body: JSON.stringify({ refresh_token: sessao.refresh })
+        });
+        sessao = { access: r.access_token, refresh: r.refresh_token, expira: Date.now() + (r.expires_in || 3600) * 1000 };
+        salvarSessao(sessao);
+      } catch {
+        salvarSessao(null);
+        return null;
+      }
+    }
+    return sessao;
+  }
+
+  document.getElementById('nuvemEntrarBtn').addEventListener('click', async () => {
+    const email = document.getElementById('nuvemEmail').value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return statusNuvem('Informe um e-mail válido.', true);
+    if (!/^https?:$/.test(location.protocol)) return statusNuvem('Abra o app pelo site publicado (https) para entrar na nuvem.', true);
+    statusNuvem('Enviando link de acesso...');
+    try {
+      const redirecionar = location.origin + location.pathname;
+      await apiNuvem('/auth/v1/otp?redirect_to=' + encodeURIComponent(redirecionar), {
+        method: 'POST',
+        body: JSON.stringify({ email, create_user: true })
+      });
+      statusNuvem('✅ Link enviado! Abra seu e-mail e clique no link de acesso.');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  });
+
+  document.getElementById('nuvemEnviarBtn').addEventListener('click', async () => {
+    statusNuvem('Enviando...');
+    try {
+      const sessao = await sessaoAtiva();
+      if (!sessao) throw new Error('Sessão expirada. Entre novamente.');
+      const { id } = dadosDaSessao(sessao);
+      if (!id) throw new Error('Sessão inválida.');
+      await apiNuvem('/rest/v1/backups', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + sessao.access, Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ user_id: id, dados: montarBackup(), atualizado_em: new Date().toISOString() })
+      });
+      statusNuvem('✅ Dados enviados para a nuvem.');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  });
+
+  document.getElementById('nuvemRestaurarBtn').addEventListener('click', async () => {
+    statusNuvem('Buscando...');
+    try {
+      const sessao = await sessaoAtiva();
+      if (!sessao) throw new Error('Sessão expirada. Entre novamente.');
+      const linhas = await apiNuvem('/rest/v1/backups?select=dados,atualizado_em&limit=1', {
+        headers: { Authorization: 'Bearer ' + sessao.access }
+      });
+      if (!linhas || !linhas.length) throw new Error('Nenhum backup na nuvem ainda.');
+      const dados = validarBackup(linhas[0].dados);
+      if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais pelos da nuvem. Continuar?')) return;
+      aplicarBackup(dados);
+      statusNuvem('✅ Dados restaurados da nuvem.');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  });
+
+  document.getElementById('nuvemSairBtn').addEventListener('click', () => {
+    salvarSessao(null);
+    atualizarNuvemUI();
+    statusNuvem('Você saiu da conta.');
+  });
+
   // ============ INICIALIZAÇÃO ============
   aplicarTema(localStorage.getItem('focusrei_tema') || 'dark', false);
   atualizarStatus();
@@ -1170,6 +1351,8 @@
   atualizarTaxa();
   atualizarInfoAjustes();
   renderizarMetas();
+  capturarSessaoDaUrl();
+  atualizarNuvemUI();
 </script>
 </body>
 </html>

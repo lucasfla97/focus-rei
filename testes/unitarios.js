@@ -72,7 +72,10 @@ const contexto = {
   FileReader: function () {},
   Date,
   Math,
-  JSON
+  JSON,
+  URLSearchParams,
+  location: { hash: '', pathname: '/', search: '', protocol: 'file:', origin: 'null' },
+  history: { replaceState() {} }
 };
 contexto.window = contexto;
 vm.createContext(contexto);
@@ -209,6 +212,18 @@ teste('validarBackup compatível com backup antigo (v1.2)', () => {
   igual(r.codigos, null);
   igual(r.metas, null);
   igual(r.tema, null);
+});
+
+teste('extrairSessaoDoHash lê tokens do link mágico', () => {
+  const s = contexto.extrairSessaoDoHash('#access_token=abc&refresh_token=def&expires_in=3600&token_type=bearer');
+  igual(s.access, 'abc');
+  igual(s.refresh, 'def');
+  verdade(s.expira > Date.now(), 'expira deveria ser no futuro');
+});
+
+teste('extrairSessaoDoHash ignora hash sem token', () => {
+  igual(contexto.extrairSessaoDoHash('#foo=1'), null);
+  igual(contexto.extrairSessaoDoHash(''), null);
 });
 
 // ---------- resumo ----------

@@ -1,0 +1,197 @@
+-- =============================================================
+-- Focus Rei · Esquema da nuvem (Supabase / PostgreSQL)
+-- Rode este arquivo no SQL Editor do seu projeto Supabase.
+-- A segurança dos dados depende das políticas RLS abaixo.
+-- NUNCA exponha a chave service_role no cliente (site/app).
+-- =============================================================
+
+-- -------------------------------------------------------------
+-- 1) Perfis (nome de exibição opcional)
+-- -------------------------------------------------------------
+create table if not exists public.perfis (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  nome text check (nome is null or char_length(nome) <= 80),
+  criado_em timestamptz not null default now()
+);
+
+-- -------------------------------------------------------------
+-- 2) Gastos
+-- -------------------------------------------------------------
+create table if not exists public.gastos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  descricao text not null check (char_length(descricao) between 1 and 200),
+  valor numeric(12,2) not null check (valor > 0),
+  categoria text not null default 'outros',
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  excluido boolean not null default false
+);
+create index if not exists gastos_user_updated on public.gastos (user_id, atualizado_em);
+
+-- -------------------------------------------------------------
+-- 3) Metas
+-- -------------------------------------------------------------
+create table if not exists public.metas (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  nome text not null check (char_length(nome) between 1 and 60),
+  valor numeric(12,2) not null check (valor > 0),
+  investido numeric(12,2) not null default 0 check (investido >= 0),
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  excluido boolean not null default false
+);
+create index if not exists metas_user_updated on public.metas (user_id, atualizado_em);
+
+-- -------------------------------------------------------------
+-- 4) Configurações (tema etc.)
+-- -------------------------------------------------------------
+create table if not exists public.configuracoes (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  tema text not null default 'dark' check (tema in ('dark', 'light', 'ocean')),
+  atualizado_em timestamptz not null default now()
+);
+
+-- -------------------------------------------------------------
+-- 5) Assinaturas
+-- Escrita permitida SOMENTE pelo backend (service_role / webhook
+-- do gateway de pagamento). O usuário só consegue LER a própria.
+-- -------------------------------------------------------------
+create table if not exists public.assinaturas (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  plano text not null default 'gratuito' check (plano in ('gratuito', 'mensal', 'anual', 'fundador')),
+  status text not null default 'inativo' check (status in ('inativo', 'ativo', 'vencido', 'cancelado')),
+  gateway text,
+  expira_em timestamptz,
+  atualizado_em timestamptz not null default now()
+);
+
+-- -------------------------------------------------------------
+-- 6) Backups na nuvem (snapshot do estado do app por usuário)
+-- -------------------------------------------------------------
+create table if not exists public.backups (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  dados jsonb not null,
+  atualizado_em timestamptz not null default now()
+);
+
+-- -------------------------------------------------------------
+-- 7) Row Level Security
+-- Regra de ouro: cada usuário só enxerga linhas com user_id = auth.uid()
+-- -------------------------------------------------------------
+alter table public.perfis enable row level security;
+alter table public.gastos enable row level security;
+alter table public.metas enable row level security;
+alter table public.configuracoes enable row level security;
+alter table public.assinaturas enable row level security;
+alter table public.backups enable row level security;
+
+-- Perfis
+drop policy if exists "perfis: dono lê" on public.perfis;
+create policy "perfis: dono lê" on public.perfis
+  for select using (auth.uid() = user_id);
+drop policy if exists "perfis: dono insere" on public.perfis;
+create policy "perfis: dono insere" on public.perfis
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "perfis: dono altera" on public.perfis;
+create policy "perfis: dono altera" on public.perfis
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Gastos
+drop policy if exists "gastos: dono lê" on public.gastos;
+create policy "gastos: dono lê" on public.gastos
+  for select using (auth.uid() = user_id);
+drop policy if exists "gastos: dono insere" on public.gastos;
+create policy "gastos: dono insere" on public.gastos
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "gastos: dono altera" on public.gastos;
+create policy "gastos: dono altera" on public.gastos
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "gastos: dono apaga" on public.gastos;
+create policy "gastos: dono apaga" on public.gastos
+  for delete using (auth.uid() = user_id);
+
+-- Metas
+drop policy if exists "metas: dono lê" on public.metas;
+create policy "metas: dono lê" on public.metas
+  for select using (auth.uid() = user_id);
+drop policy if exists "metas: dono insere" on public.metas;
+create policy "metas: dono insere" on public.metas
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "metas: dono altera" on public.metas;
+create policy "metas: dono altera" on public.metas
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "metas: dono apaga" on public.metas;
+create policy "metas: dono apaga" on public.metas
+  for delete using (auth.uid() = user_id);
+
+-- Configurações
+drop policy if exists "config: dono lê" on public.configuracoes;
+create policy "config: dono lê" on public.configuracoes
+  for select using (auth.uid() = user_id);
+drop policy if exists "config: dono insere" on public.configuracoes;
+create policy "config: dono insere" on public.configuracoes
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "config: dono altera" on public.configuracoes;
+create policy "config: dono altera" on public.configuracoes
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Assinaturas: usuário só lê a própria; ninguém no cliente escreve.
+drop policy if exists "assinaturas: dono lê" on public.assinaturas;
+create policy "assinaturas: dono lê" on public.assinaturas
+  for select using (auth.uid() = user_id);
+
+-- Backups
+drop policy if exists "backups: dono lê" on public.backups;
+create policy "backups: dono lê" on public.backups
+  for select using (auth.uid() = user_id);
+drop policy if exists "backups: dono insere" on public.backups;
+create policy "backups: dono insere" on public.backups
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "backups: dono altera" on public.backups;
+create policy "backups: dono altera" on public.backups
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "backups: dono apaga" on public.backups;
+create policy "backups: dono apaga" on public.backups
+  for delete using (auth.uid() = user_id);
+
+-- -------------------------------------------------------------
+-- 8) Permissões (grants) para usuários LOGADOS
+-- RLS continua sendo a barreira: grant não abre acesso sozinho.
+-- O papel anon não recebe acesso às tabelas.
+-- -------------------------------------------------------------
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.perfis, public.gastos, public.metas, public.configuracoes, public.backups to authenticated;
+grant select on public.assinaturas to authenticated;
+
+-- -------------------------------------------------------------
+-- 9) Trigger: atualizado_em sempre "agora" ao atualizar
+-- (essencial para a sincronização offline-first resolver conflitos)
+-- -------------------------------------------------------------
+create or replace function public.tocar_atualizado_em()
+returns trigger language plpgsql as $$
+begin
+  new.atualizado_em = now();
+  return new;
+end $$;
+
+drop trigger if exists gastos_touch on public.gastos;
+create trigger gastos_touch before update on public.gastos
+  for each row execute function public.tocar_atualizado_em();
+
+drop trigger if exists metas_touch on public.metas;
+create trigger metas_touch before update on public.metas
+  for each row execute function public.tocar_atualizado_em();
+
+drop trigger if exists config_touch on public.configuracoes;
+create trigger config_touch before update on public.configuracoes
+  for each row execute function public.tocar_atualizado_em();
+
+drop trigger if exists assinaturas_touch on public.assinaturas;
+create trigger assinaturas_touch before update on public.assinaturas
+  for each row execute function public.tocar_atualizado_em();
+
+drop trigger if exists backups_touch on public.backups;
+create trigger backups_touch before update on public.backups
+  for each row execute function public.tocar_atualizado_em();
