@@ -531,6 +531,7 @@
         <p style="font-size:0.85rem; margin-bottom:12px;">Conectado como <strong id="nuvemUsuario"></strong></p>
         <button id="nuvemEnviarBtn">⬆️ Enviar para a nuvem</button>
         <button id="nuvemRestaurarBtn">⬇️ Restaurar da nuvem</button>
+        <button id="nuvemSincronizarBtn">🔄 Sincronizar dados</button>
         <button id="nuvemSairBtn" class="danger">Sair</button>
       </div>
       <p id="nuvemStatus" style="font-size:0.8rem; color:#94a3b8; margin-top:8px;"></p>
@@ -655,10 +656,13 @@
       .filter(g => g && typeof g.descricao === 'string' && g.descricao.trim()
         && Number.isFinite(Number(g.valor)) && Number(g.valor) > 0)
       .map(g => ({
+        id: typeof g.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(g.id) ? g.id : gerarId(),
         descricao: g.descricao.trim().slice(0, 200),
         valor: Number(g.valor),
         categoria: CATEGORIAS[g.categoria] ? g.categoria : 'outros', // backups antigos viram "Outros"
         criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null,
+        atualizadoEm: typeof g.atualizadoEm === 'string' && !isNaN(Date.parse(g.atualizadoEm)) ? g.atualizadoEm : null,
+        excluido: g.excluido === true,
         contaRef: typeof g.contaRef === 'string' && /^[a-zA-Z0-9_-]{1,100}:\d{4}-\d{2}-\d{2}$/.test(g.contaRef) ? g.contaRef : null
       }));
   }
@@ -697,7 +701,9 @@
         id: typeof m.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(m.id) ? m.id : gerarId(),
         nome: m.nome.trim().slice(0, 60),
         valor: Number(m.valor),
-        investido: Math.max(0, Number(m.investido) || 0)
+        investido: Math.max(0, Number(m.investido) || 0),
+        atualizadoEm: typeof m.atualizadoEm === 'string' && !isNaN(Date.parse(m.atualizadoEm)) ? m.atualizadoEm : null,
+        excluido: m.excluido === true
       }));
   }
 
@@ -1043,10 +1049,11 @@
   function renderizarGraficoGastos() {
     const container = document.getElementById('graficoCategorias');
     container.innerHTML = '';
-    if (gastos.length === 0) return;
+    const ativos = gastos.filter(g => !g.excluido);
+    if (ativos.length === 0) return;
 
     const totaisPorCategoria = {};
-    gastos.forEach(g => {
+    ativos.forEach(g => {
       const cat = CATEGORIAS[g.categoria] ? g.categoria : 'outros';
       totaisPorCategoria[cat] = (totaisPorCategoria[cat] || 0) + g.valor;
     });
@@ -1087,16 +1094,17 @@
   function atualizarListaGastos(salvar = true) {
     const lista = document.getElementById('listaGastos');
     lista.innerHTML = '';
+    const visiveis = gastos.filter(g => !g.excluido);
     let total = 0;
 
-    if (gastos.length === 0) {
+    if (visiveis.length === 0) {
       const vazio = document.createElement('p');
       vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:12px 0;';
       vazio.textContent = 'Nenhum gasto registrado ainda.';
       lista.appendChild(vazio);
     }
 
-    gastos.forEach((g, indice) => {
+    visiveis.forEach(g => {
       total += g.valor;
       const linha = document.createElement('div');
       linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
@@ -1122,7 +1130,8 @@
       remover.setAttribute('aria-label', 'Remover gasto: ' + g.descricao);
       remover.style.cssText = 'width:auto;padding:4px 10px;margin:0;background:rgba(255,107,107,0.15);color:#ff6b6b;font-size:0.8rem;';
       remover.addEventListener('click', () => {
-        gastos.splice(indice, 1);
+        g.excluido = true; // tombstone: a exclusão precisa ser sincronizada, não apenas apagada
+        g.atualizadoEm = new Date().toISOString();
         atualizarListaGastos();
       });
 
@@ -1142,10 +1151,12 @@
     const valor = parseValorMonetario(document.getElementById('valorGasto').value);
     if (!desc || isNaN(valor) || valor <= 0) return alert('Preencha corretamente. O valor aceita vírgula (ex: 25,50).');
     gastos.push({
+      id: gerarId(),
       descricao: desc.slice(0, 200),
       valor,
       categoria: document.getElementById('categoriaGasto').value,
-      criadoEm: new Date().toISOString()
+      criadoEm: new Date().toISOString(),
+      atualizadoEm: new Date().toISOString()
     });
     document.getElementById('descricaoGasto').value = '';
     document.getElementById('valorGasto').value = '';
@@ -1167,14 +1178,15 @@
   function renderizarMetas() {
     const container = document.getElementById('metasContainer');
     container.innerHTML = '';
-    if (metas.length === 0) {
+    const ativas = metas.filter(m => !m.excluido);
+    if (ativas.length === 0) {
       const vazio = document.createElement('p');
       vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:8px 0 12px;';
       vazio.textContent = 'Nenhuma meta criada ainda.';
       container.appendChild(vazio);
       return;
     }
-    metas.forEach(meta => {
+    ativas.forEach(meta => {
       const percentual = Math.min(meta.investido / meta.valor * 100, 100);
       const concluida = percentual >= 100;
 
@@ -1205,6 +1217,7 @@
           const valor = parseValorMonetario(entrada);
           if (isNaN(valor) || valor <= 0) return alert('Valor inválido.');
           meta.investido = Math.round((meta.investido + valor) * 100) / 100;
+          meta.atualizadoEm = new Date().toISOString();
           salvarMetas();
           renderizarMetas();
           if (meta.investido >= meta.valor) alert(`🏆 Meta "${meta.nome}" concluída!`);
@@ -1218,7 +1231,8 @@
       remover.setAttribute('aria-label', `Remover meta: ${meta.nome}`);
       remover.addEventListener('click', () => {
         if (!confirm(`Remover a meta "${meta.nome}"?`)) return;
-        metas = metas.filter(m => m.id !== meta.id);
+        meta.excluido = true;
+        meta.atualizadoEm = new Date().toISOString();
         salvarMetas();
         renderizarMetas();
       });
@@ -1242,7 +1256,7 @@
     const nome = document.getElementById('metaNome').value.trim();
     const valor = parseValorMonetario(document.getElementById('metaValor').value);
     if (!nome || isNaN(valor) || valor <= 0) return alert('Preencha o nome e um valor alvo válido.');
-    metas.push({ id: gerarId(), nome: nome.slice(0, 60), valor, investido: 0 });
+    metas.push({ id: gerarId(), nome: nome.slice(0, 60), valor, investido: 0, atualizadoEm: new Date().toISOString() });
     salvarMetas();
     document.getElementById('metaNome').value = '';
     document.getElementById('metaValor').value = '';
@@ -1316,13 +1330,15 @@
   }
 
   function pagarConta(ocorrencia) {
-    if (gastos.some(g => g.contaRef === ocorrencia.ref)) return;
+    if (gastos.some(g => g.contaRef === ocorrencia.ref && !g.excluido)) return;
     if (!confirm(`Registrar o gasto "${ocorrencia.descricao}" de ${formatarMoeda(ocorrencia.valor)}?`)) return;
     gastos.push({
+      id: gerarId(),
       descricao: ocorrencia.descricao,
       valor: ocorrencia.valor,
       categoria: ocorrencia.categoria,
       criadoEm: new Date().toISOString(),
+      atualizadoEm: new Date().toISOString(),
       contaRef: ocorrencia.ref
     });
     atualizarListaGastos();
@@ -1682,6 +1698,127 @@
     atualizarNuvemUI();
     statusNuvem('Você saiu da conta.');
   });
+
+  // ============ SINCRONIZAÇÃO INCREMENTAL ============
+  function tempoDe(iso) {
+    return iso && !isNaN(Date.parse(iso)) ? Date.parse(iso) : 0;
+  }
+
+  // Pura: mescla listas por id; em conflito vence o registro mais recente (last-write-wins).
+  function fundirRegistros(locais, remotas) {
+    const mapa = new Map();
+    locais.forEach(r => mapa.set(r.id, r));
+    remotas.forEach(remota => {
+      const local = mapa.get(remota.id);
+      if (!local || tempoDe(remota.atualizadoEm) > tempoDe(local.atualizadoEm)) mapa.set(remota.id, remota);
+    });
+    return [...mapa.values()];
+  }
+
+  const SINCRONIZAVEIS = [
+    {
+      tabela: 'gastos',
+      ler: () => gastos,
+      gravar: lista => { gastos = lista; },
+      paraLocal: r => ({
+        id: r.id,
+        descricao: r.descricao,
+        valor: Number(r.valor),
+        categoria: r.categoria,
+        criadoEm: r.criado_em,
+        atualizadoEm: r.atualizado_em,
+        excluido: r.excluido === true,
+        contaRef: r.conta_ref || null
+      }),
+      paraRemoto: (l, userId) => ({
+        id: l.id,
+        user_id: userId,
+        descricao: l.descricao,
+        valor: l.valor,
+        categoria: l.categoria,
+        criado_em: l.criadoEm || new Date().toISOString(),
+        atualizado_em: l.atualizadoEm || new Date().toISOString(),
+        excluido: l.excluido === true,
+        conta_ref: l.contaRef || null
+      })
+    },
+    {
+      tabela: 'metas',
+      ler: () => metas,
+      gravar: lista => { metas = lista; },
+      paraLocal: r => ({
+        id: r.id,
+        nome: r.nome,
+        valor: Number(r.valor),
+        investido: Number(r.investido),
+        atualizadoEm: r.atualizado_em,
+        excluido: r.excluido === true
+      }),
+      paraRemoto: (l, userId) => ({
+        id: l.id,
+        user_id: userId,
+        nome: l.nome,
+        valor: l.valor,
+        investido: l.investido,
+        atualizado_em: l.atualizadoEm || new Date().toISOString(),
+        excluido: l.excluido === true
+      })
+    }
+  ];
+
+  async function sincronizarTabela(ad, sessao, userId) {
+    const headers = { Authorization: 'Bearer ' + sessao.access };
+    const remotas = (await apiNuvem('/rest/v1/' + ad.tabela + '?select=*', { headers })).map(ad.paraLocal);
+    const remotasPorId = new Map(remotas.map(r => [r.id, r]));
+    const mescladas = fundirRegistros(ad.ler(), remotas);
+
+    const enviar = mescladas.filter(l => {
+      const remota = remotasPorId.get(l.id);
+      return !remota || tempoDe(l.atualizadoEm) > tempoDe(remota.atualizadoEm);
+    });
+
+    if (enviar.length > 0) {
+      const devolvidas = (await apiNuvem('/rest/v1/' + ad.tabela + '?on_conflict=id', {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+        body: JSON.stringify(enviar.map(l => ad.paraRemoto(l, userId)))
+      })).map(ad.paraLocal);
+      // adota os timestamps do servidor para manter a ordem dos conflitos consistente
+      const porId = new Map(devolvidas.map(d => [d.id, d]));
+      mescladas.forEach(m => {
+        const servidor = porId.get(m.id);
+        if (servidor) m.atualizadoEm = servidor.atualizadoEm;
+      });
+    }
+
+    ad.gravar(mescladas);
+    return { enviados: enviar.length, recebidos: remotas.length };
+  }
+
+  async function sincronizarNuvem() {
+    statusNuvem('Sincronizando...');
+    try {
+      const sessao = await sessaoAtiva();
+      if (!sessao) throw new Error('Sessão expirada. Entre novamente.');
+      const { id: userId } = dadosDaSessao(sessao);
+      if (!userId) throw new Error('Sessão inválida.');
+
+      const resultadoGastos = await sincronizarTabela(SINCRONIZAVEIS[0], sessao, userId);
+      const resultadoMetas = await sincronizarTabela(SINCRONIZAVEIS[1], sessao, userId);
+
+      localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
+      localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+      atualizarListaGastos(false);
+      renderizarMetas();
+      atualizarInfoAjustes();
+
+      statusNuvem(`✅ Sincronizado: ${resultadoGastos.enviados} gasto(s) e ${resultadoMetas.enviados} meta(s) enviados · ${resultadoGastos.recebidos + resultadoMetas.recebidos} registro(s) da nuvem.`);
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  }
+
+  document.getElementById('nuvemSincronizarBtn').addEventListener('click', sincronizarNuvem);
 
   // ============ INICIALIZAÇÃO ============
   aplicarTema(localStorage.getItem('focusrei_tema') || 'dark', false);

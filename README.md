@@ -12,7 +12,7 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 - 🎯 **Metas financeiras** com aportes e barra de progresso
 - 📅 **Contas a pagar** com agendamento mensal e registro automático do gasto
 - 🎨 **Temas** claro, escuro e oceano
-- ☁️ **Conta e nuvem** (Supabase) para backup entre dispositivos
+- ☁️ **Conta e nuvem** (Supabase) com backup e sincronização entre dispositivos
 - 💾 **Backup e restauração** em JSON (exportar, importar, limpar dados)
 - 👑 Modo Premium (códigos de ativação)
 

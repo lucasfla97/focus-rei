@@ -263,6 +263,40 @@ teste('normalizarContas descarta inválidas e aplica padrões', () => {
   igual(r[0].categoria, 'outros');
 });
 
+teste('normalizarGastos preserva id, tombstone e timestamp', () => {
+  const r = contexto.normalizarGastos([{
+    id: 'abc123', descricao: 'Café', valor: 5, excluido: true, atualizadoEm: '2024-01-01T00:00:00.000Z'
+  }])[0];
+  igual(r.id, 'abc123');
+  igual(r.excluido, true);
+  igual(r.atualizadoEm, '2024-01-01T00:00:00.000Z');
+});
+
+teste('fundirRegistros mantém o mais recente por id', () => {
+  const locais = [
+    { id: 'a', valor: 1, atualizadoEm: '2024-01-01T00:00:00.000Z' },
+    { id: 'b', valor: 2, atualizadoEm: '2024-01-03T00:00:00.000Z' }
+  ];
+  const remotas = [
+    { id: 'a', valor: 10, atualizadoEm: '2024-01-02T00:00:00.000Z' },
+    { id: 'b', valor: 20, atualizadoEm: '2024-01-01T00:00:00.000Z' },
+    { id: 'c', valor: 30, atualizadoEm: '2024-01-04T00:00:00.000Z' }
+  ];
+  const r = contexto.fundirRegistros(locais, remotas);
+  igual(r.length, 3);
+  igual(r.find(x => x.id === 'a').valor, 10);
+  igual(r.find(x => x.id === 'b').valor, 2);
+  igual(r.find(x => x.id === 'c').valor, 30);
+});
+
+teste('fundirRegistros trata timestamp ausente como antiguidade', () => {
+  const r = contexto.fundirRegistros(
+    [{ id: 'a', valor: 1, atualizadoEm: null }],
+    [{ id: 'a', valor: 2, atualizadoEm: '2024-01-01T00:00:00.000Z' }]
+  );
+  igual(r[0].valor, 2);
+});
+
 // ---------- resumo ----------
 if (falhas > 0) {
   console.error(`\n${falhas} de ${total} testes falharam.`);
