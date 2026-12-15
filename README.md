@@ -14,6 +14,10 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 - 💾 **Backup e restauração** em JSON (exportar, importar, limpar dados)
 - 👑 Modo Premium (códigos de ativação)
 
+## 🎨 Marca
+
+Identidade visual completa em [`marca/identidade.html`](marca/identidade.html): coroa geométrica (reino + gráfico ascendente), paleta azul-noite `#0A0E14` + ouro `#F0C45A`, tipografia Fraunces (display) e Inter (interface).
+
 ## 🛠 Tecnologias
 
 - HTML5 semântico

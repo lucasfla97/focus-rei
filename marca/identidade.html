@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Rei • Identidade Visual</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+:root{
+  --noite:#0A0E14; --superficie:#12161E; --ouro:#F0C45A; --ouro-profundo:#C99A33;
+  --marfim:#F4EFE4; --azul:#38BDF8; --verde:#34D399; --rubi:#FB7185; --ardosia:#94A3B8;
+  --linha:rgba(244,239,228,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--noite);color:var(--marfim);font-family:Inter,system-ui,sans-serif;padding:48px 24px;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;display:grid;gap:48px}
+h1,h2,h3,.wordmark{font-family:Fraunces,Georgia,serif;font-weight:600}
+.eyebrow{font-family:Inter,sans-serif;font-size:.7rem;letter-spacing:.22em;text-transform:uppercase;color:var(--ouro);margin-bottom:18px;font-weight:700}
+section{border-top:1px solid var(--linha);padding-top:28px}
+.hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.hero .wordmark{font-size:2.6rem;letter-spacing:-.5px}
+.hero p{color:var(--ardosia);font-size:.85rem;width:100%}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.box{background:var(--superficie);border:1px solid var(--linha);border-radius:18px;padding:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:190px}
+.box.creme{background:var(--marfim)}
+.box .label{font-size:.7rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ardosia)}
+.box.creme .label{color:#5b6779}
+.vertical{display:flex;flex-direction:column;align-items:center;gap:8px}
+.vertical .wordmark{font-size:1.5rem}
+.crown{color:var(--ouro)}
+.crown.escuro{color:var(--noite)}
+.crown.claro{color:var(--marfim)}
+.paleta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.swatch{border-radius:14px;overflow:hidden;border:1px solid var(--linha)}
+.swatch .cor{height:76px}
+.swatch .info{background:var(--superficie);padding:10px 12px;font-size:.75rem}
+.swatch .info b{display:block;font-size:.8rem}
+.swatch .info code{color:var(--ardosia);font-size:.72rem}
+.tipo{display:grid;gap:18px}
+.tipo .amostra{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.tipo .aa{font-family:Fraunces,Georgia,serif;font-size:3.4rem;line-height:1}
+.tipo .aa2{font-family:Inter,sans-serif;font-weight:700;font-size:2.2rem}
+.tipo p{color:var(--ardosia);font-size:.82rem}
+.tipo .nome{color:var(--ouro);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+.padrao{height:130px;border-radius:18px;border:1px solid var(--linha);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='48' viewBox='0 0 120 100'%3E%3Cpath d='M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z' fill='%23F0C45A' opacity='0.07'/%3E%3C/svg%3E");
+  background-color:var(--superficie)}
+.apps{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-end}
+.icone{width:112px;height:112px;border-radius:26px;background:linear-gradient(160deg,#1b2330,#0A0E14);display:flex;align-items:center;justify-content:center;box-shadow:0 18px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(244,239,228,.08)}
+.icone.pequeno{width:44px;height:44px;border-radius:11px}
+.icone.pequeno svg{width:26px;height:26px}
+.avatar{width:64px;height:64px;border-radius:50%;background:var(--ouro);display:flex;align-items:center;justify-content:center}
+.avatar svg{color:var(--noite)}
+.legenda{font-size:.72rem;color:var(--ardosia);margin-top:8px;text-align:center}
+.donts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;font-size:.8rem}
+.dont{background:var(--superficie);border:1px solid var(--linha);border-left:3px solid var(--rubi);border-radius:12px;padding:14px}
+.dont b{color:var(--rubi)}
+.do{background:var(--superficie);border:1px solid var(--linha);border-left:3px solid var(--verde);border-radius:12px;padding:14px}
+.do b{color:var(--verde)}
+footer{color:var(--ardosia);font-size:.75rem;text-align:center;border-top:1px solid var(--linha);padding-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="hero">
+      <svg class="crown" viewBox="0 0 120 100" width="72" height="60" aria-hidden="true"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+      <span class="wordmark">Focus Rei</span>
+      <p>Identidade visual • Direção A — O Reino Pessoal • v1</p>
+    </div>
+  </header>
+
+  <section>
+    <div class="eyebrow">01 · Conceito</div>
+    <h2>O soberano do próprio dinheiro</h2>
+    <p style="color:var(--ardosia);max-width:70ch;margin-top:10px">
+      A coroa não é fantasia: é autoridade conquistada por disciplina. O símbolo é uma coroa geométrica
+      cujas pontas formam um gráfico ascendente — reino e crescimento financeiro no mesmo desenho.
+      Execução sóbria: ouro apenas como acento, azul-noite como base, nada de infantil.
+    </p>
+  </section>
+
+  <section>
+    <div class="eyebrow">02 · Símbolo e variações</div>
+    <div class="grid2">
+      <div class="box">
+        <svg class="crown" viewBox="0 0 120 100" width="120" height="100"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+        <span class="label">Símbolo</span>
+      </div>
+      <div class="box">
+        <div style="display:flex;align-items:center;gap:10px">
+          <svg class="crown" viewBox="0 0 120 100" width="42" height="36"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+          <span class="wordmark" style="font-size:1.5rem">Focus Rei</span>
+        </div>
+        <span class="label">Principal (horizontal)</span>
+      </div>
+      <div class="box">
+        <div class="vertical">
+          <svg class="crown" viewBox="0 0 120 100" width="52" height="44"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+          <span class="wordmark">Focus Rei</span>
+        </div>
+        <span class="label">Secundária (vertical)</span>
+      </div>
+      <div class="box creme">
+        <svg class="crown escuro" viewBox="0 0 120 100" width="90" height="75"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+        <span class="label">Monocromática (positiva)</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">03 · Paleta</div>
+    <div class="paleta">
+      <div class="swatch"><div class="cor" style="background:#0A0E14"></div><div class="info"><b>Noite do Reino</b><code>#0A0E14</code><br>Fundo primário</div></div>
+      <div class="swatch"><div class="cor" style="background:#12161E"></div><div class="info"><b>Superfície</b><code>#12161E</code><br>Cards e painéis</div></div>
+      <div class="swatch"><div class="cor" style="background:#F0C45A"></div><div class="info"><b>Ouro Coroa</b><code>#F0C45A</code><br>Acento e logo</div></div>
+      <div class="swatch"><div class="cor" style="background:#C99A33"></div><div class="info"><b>Ouro Profundo</b><code>#C99A33</code><br>Hover e gradientes</div></div>
+      <div class="swatch"><div class="cor" style="background:#F4EFE4"></div><div class="info"><b>Marfim</b><code>#F4EFE4</code><br>Texto principal</div></div>
+      <div class="swatch"><div class="cor" style="background:#38BDF8"></div><div class="info"><b>Azul Confiança</b><code>#38BDF8</code><br>Links e dados</div></div>
+      <div class="swatch"><div class="cor" style="background:#34D399"></div><div class="info"><b>Verde Conquista</b><code>#34D399</code><br>Saldo positivo</div></div>
+      <div class="swatch"><div class="cor" style="background:#FB7185"></div><div class="info"><b>Rubi Alerta</b><code>#FB7185</code><br>Saldo negativo</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">04 · Tipografia</div>
+    <div class="tipo">
+      <div class="amostra">
+        <span class="aa">Aa</span>
+        <div><div class="nome">Display · Fraunces</div><p>Marca, títulos e números grandes. Serifada moderna: tradição com personalidade.</p></div>
+      </div>
+      <div class="amostra">
+        <span class="aa2">Aa</span>
+        <div><div class="nome">Interface · Inter</div><p>Corpo do app, formulários e dados. Já é a fonte da interface atual.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">05 · Aplicações</div>
+    <div class="apps">
+      <div>
+        <div class="icone">
+          <svg class="crown" viewBox="0 0 120 100" width="64" height="54"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+        </div>
+        <div class="legenda">Ícone do app</div>
+      </div>
+      <div>
+        <div class="icone pequeno">
+          <svg class="crown" viewBox="0 0 120 100" width="26" height="22"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+        </div>
+        <div class="legenda">Favicon</div>
+      </div>
+      <div>
+        <div class="avatar">
+          <svg viewBox="0 0 120 100" width="34" height="28"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+        </div>
+        <div class="legenda">Avatar social</div>
+      </div>
+      <div style="flex:1;min-width:220px">
+        <div class="padrao"></div>
+        <div class="legenda">Padrão de fundo</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">06 · Regras de uso</div>
+    <div class="donts">
+      <div class="do"><b>Faça:</b> use a coroa sempre centralizada verticalmente com o wordmark; ouro sobre azul-noite ou azul-noite sobre marfim.</div>
+      <div class="do"><b>Faça:</b> mantenha margem livre igual à altura da faixa da coroa ao redor do logo.</div>
+      <div class="dont"><b>Não faça:</b> distorcer, inclinar, aplicar ouro sobre azul-claro, adicionar sombras coloridas ou usar a coroa como emoji decorativo.</div>
+      <div class="dont"><b>Não faça:</b> prometer riqueza fácil em nenhum material da marca. O tom é conquista, não milagre.</div>
+    </div>
+  </section>
+
+  <footer>Focus Rei · Identidade Visual v1 · Direção A — O Reino Pessoal · 2026</footer>
+</div>
+</body>
+</html>
