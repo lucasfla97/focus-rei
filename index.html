@@ -1143,6 +1143,7 @@
     if (salvar) {
       localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
       registrarAtualizacao();
+      agendarSync();
     }
   }
 
@@ -1173,6 +1174,7 @@
   // ============ METAS ============
   function salvarMetas() {
     localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+    agendarSync();
   }
 
   function renderizarMetas() {
@@ -1600,6 +1602,7 @@
       atualizarNuvemUI();
       statusNuvem(criar ? '✅ Conta criada e conectada.' : '✅ Bem-vindo de volta!');
       verificarPremiumNuvem();
+      agendarSync();
     } catch (erro) {
       const mensagens = {
         'Invalid login credentials': 'E-mail ou senha incorretos.',
@@ -1795,8 +1798,21 @@
     return { enviados: enviar.length, recebidos: remotas.length };
   }
 
-  async function sincronizarNuvem() {
-    statusNuvem('Sincronizando...');
+  let sincronizando = false;
+  let syncPendente = false;
+  let syncAgendado = null;
+
+  // Sincronização automática com debounce: agrupa várias alterações numa só.
+  function agendarSync() {
+    if (!lerSessao()) return;
+    clearTimeout(syncAgendado);
+    syncAgendado = setTimeout(() => sincronizarNuvem({ silencioso: true }), 1500);
+  }
+
+  async function sincronizarNuvem(opcoes = {}) {
+    if (sincronizando) { syncPendente = true; return; }
+    sincronizando = true;
+    if (!opcoes.silencioso) statusNuvem('Sincronizando...');
     try {
       const sessao = await sessaoAtiva();
       if (!sessao) throw new Error('Sessão expirada. Entre novamente.');
@@ -1815,10 +1831,19 @@
       statusNuvem(`✅ Sincronizado: ${resultadoGastos.enviados} gasto(s) e ${resultadoMetas.enviados} meta(s) enviados · ${resultadoGastos.recebidos + resultadoMetas.recebidos} registro(s) da nuvem.`);
     } catch (erro) {
       statusNuvem('❌ ' + erro.message, true);
+    } finally {
+      sincronizando = false;
+      if (syncPendente) { syncPendente = false; agendarSync(); }
     }
   }
 
   document.getElementById('nuvemSincronizarBtn').addEventListener('click', sincronizarNuvem);
+
+  // Ao voltar para a aba ou reconectar a internet, sincroniza de novo.
+  window.addEventListener('online', agendarSync);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) agendarSync();
+  });
 
   // ============ INICIALIZAÇÃO ============
   aplicarTema(localStorage.getItem('focusrei_tema') || 'dark', false);
@@ -1833,7 +1858,10 @@
   renderizarContas();
   capturarSessaoDaUrl();
   atualizarNuvemUI();
-  if (lerSessao()) verificarPremiumNuvem();
+  if (lerSessao()) {
+    verificarPremiumNuvem();
+    agendarSync();
+  }
 </script>
 </body>
 </html>

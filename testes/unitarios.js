@@ -75,7 +75,8 @@ const contexto = {
   JSON,
   URLSearchParams,
   location: { hash: '', pathname: '/', search: '', protocol: 'file:', origin: 'null' },
-  history: { replaceState() {} }
+  history: { replaceState() {} },
+  addEventListener() {}
 };
 contexto.window = contexto;
 vm.createContext(contexto);
