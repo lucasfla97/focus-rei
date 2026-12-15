@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="theme-color" content="#0A0E14">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Crect width='120' height='100' rx='22' fill='%230A0E14'/%3E%3Cpath d='M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z' fill='%23F0C45A'/%3E%3Crect x='18' y='80' width='84' height='8' rx='4' fill='%23F0C45A'/%3E%3C/svg%3E">
   <title>Focus Rei • Planejamento Financeiro</title>
@@ -373,7 +374,6 @@
   <div id="tab-gastos" class="tab-content">
     <div class="card">
       <h3>💸 Controle de Gastos</h3>
-      <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Limite: 10 gastos (gratuito)</p>
       <input type="text" id="descricaoGasto" placeholder="Descrição (ex: Almoço)" maxlength="200" aria-label="Descrição do gasto">
       <input type="text" id="valorGasto" inputmode="decimal" placeholder="Valor (ex: 25,50)" aria-label="Valor do gasto em reais">
       <select id="categoriaGasto" aria-label="Categoria do gasto">
@@ -391,7 +391,6 @@
         <strong id="totalGastos" aria-live="polite">R$ 0,00</strong>
       </div>
       <div id="graficoCategorias" style="margin-top:16px;"></div>
-      <button id="upgradeGastosBtn" class="premium" style="display:none;">Virar Premium – Ilimitado</button>
     </div>
   </div>
 
@@ -448,7 +447,7 @@
         <div class="result-item highlight"><span>👑 Valor Líquido</span> <strong id="totalGeral">R$ 0,00</strong></div>
       </div>
       <div id="premiumTeaser" style="text-align:center; margin-top:16px; display:none;">
-        <p style="color:#f0c45a; margin-bottom:8px;">🔒 Salve simulações com o Premium</p>
+        <p style="color:#f0c45a; margin-bottom:8px;">💛 Apoie o Focus Rei e ajude o projeto a crescer</p>
         <button class="premium" onclick="abrirModal()">Quero o Focus Rei Premium</button>
       </div>
     </div>
@@ -556,8 +555,6 @@
     saude:       { nome: 'Saúde',       emoji: '💊', cor: '#34d399' },
     outros:      { nome: 'Outros',      emoji: '📦', cor: '#94a3b8' }
   };
-  const MAX_GASTOS_FREE = 10;
-
   function formatarMoeda(valor) {
     return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
@@ -730,89 +727,104 @@
     alert('✅ Backup baixado com sucesso! Guarde este arquivo em local seguro.');
   }
 
+  // Valida e normaliza um backup importado. Lança Error com mensagem amigável se for inválido.
+  function validarBackup(backup) {
+    if (!backup || typeof backup !== 'object'
+      || (backup.focusrei_gastos === undefined && backup.focusrei_premium === undefined)) {
+      throw new Error('Arquivo inválido. Não é um backup do Focus Rei.');
+    }
+
+    // Valida TUDO antes de tocar no localStorage:
+    // um backup corrompido não pode quebrar o app no próximo carregamento.
+    let gastosDoBackup;
+    try {
+      gastosDoBackup = typeof backup.focusrei_gastos === 'string'
+        ? JSON.parse(backup.focusrei_gastos)
+        : backup.focusrei_gastos;
+    } catch {
+      throw new Error('Backup corrompido: a lista de gastos não é um JSON válido.');
+    }
+    if (gastosDoBackup !== undefined && !Array.isArray(gastosDoBackup)) {
+      throw new Error('Backup inválido: formato de gastos desconhecido.');
+    }
+
+    let codigos = null;
+    if (backup.focusrei_codigos_usados !== undefined) {
+      try {
+        const lista = typeof backup.focusrei_codigos_usados === 'string'
+          ? JSON.parse(backup.focusrei_codigos_usados)
+          : backup.focusrei_codigos_usados;
+        codigos = Array.isArray(lista) ? lista.filter(c => typeof c === 'string') : null;
+      } catch { codigos = null; }
+    }
+
+    // v1.4+: metas e tema (backups antigos não têm esses campos e mantêm o estado atual).
+    let metas = null;
+    if (backup.focusrei_metas !== undefined) {
+      try {
+        const lista = typeof backup.focusrei_metas === 'string'
+          ? JSON.parse(backup.focusrei_metas)
+          : backup.focusrei_metas;
+        metas = Array.isArray(lista) ? normalizarMetas(lista) : null;
+      } catch { metas = null; }
+    }
+
+    return {
+      gastos: normalizarGastos(gastosDoBackup || []),
+      premium: backup.focusrei_premium === 'true' || backup.focusrei_premium === true,
+      ultima: typeof backup.ultimaAtualizacao === 'string' && !isNaN(Date.parse(backup.ultimaAtualizacao))
+        ? backup.ultimaAtualizacao
+        : null,
+      codigos,
+      metas,
+      tema: TEMAS.includes(backup.focusrei_tema) ? backup.focusrei_tema : null
+    };
+  }
+
   function importarBackup(event) {
     const arquivo = event.target.files[0];
     if (!arquivo) return;
-    
+
     const leitor = new FileReader();
     leitor.onload = (e) => {
+      let bruto;
       try {
-        const backup = JSON.parse(e.target.result);
+        bruto = JSON.parse(e.target.result);
+      } catch {
+        alert('❌ Arquivo não é um JSON válido.');
+        return;
+      }
 
-        if (!backup || typeof backup !== 'object'
-          || (backup.focusrei_gastos === undefined && backup.focusrei_premium === undefined)) {
-          alert('❌ Arquivo inválido. Não é um backup do Focus Rei.');
-          return;
-        }
-
-        // Valida TUDO antes de tocar no localStorage:
-        // um backup corrompido não pode quebrar o app no próximo carregamento.
-        let gastosDoBackup;
-        try {
-          gastosDoBackup = typeof backup.focusrei_gastos === 'string'
-            ? JSON.parse(backup.focusrei_gastos)
-            : backup.focusrei_gastos;
-        } catch {
-          alert('❌ Backup corrompido: a lista de gastos não é um JSON válido.');
-          return;
-        }
-        if (gastosDoBackup !== undefined && !Array.isArray(gastosDoBackup)) {
-          alert('❌ Backup inválido: formato de gastos desconhecido.');
-          return;
-        }
-        const gastosValidados = normalizarGastos(gastosDoBackup || []);
-        const premiumValidado = backup.focusrei_premium === 'true' || backup.focusrei_premium === true;
-        const ultimaValidada = typeof backup.ultimaAtualizacao === 'string'
-          && !isNaN(Date.parse(backup.ultimaAtualizacao))
-          ? backup.ultimaAtualizacao
-          : null;
-        // v1.3+: restaura também os códigos já usados; backups v1.2 não têm esse campo.
-        let codigosValidados = null;
-        if (backup.focusrei_codigos_usados !== undefined) {
-          try {
-            const lista = typeof backup.focusrei_codigos_usados === 'string'
-              ? JSON.parse(backup.focusrei_codigos_usados)
-              : backup.focusrei_codigos_usados;
-            codigosValidados = Array.isArray(lista) ? lista.filter(c => typeof c === 'string') : null;
-          } catch { codigosValidados = null; }
-        }
-        // v1.4+: metas e tema (backups antigos não têm esses campos e mantêm o estado atual).
-        const metasValidadas = (() => {
-          if (backup.focusrei_metas === undefined) return null;
-          try {
-            const lista = typeof backup.focusrei_metas === 'string'
-              ? JSON.parse(backup.focusrei_metas)
-              : backup.focusrei_metas;
-            return Array.isArray(lista) ? normalizarMetas(lista) : null;
-          } catch { return null; }
-        })();
-        const temaValidado = TEMAS.includes(backup.focusrei_tema) ? backup.focusrei_tema : null;
-
-        if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais. Continuar?')) return;
-
-        localStorage.setItem('focusrei_gastos', JSON.stringify(gastosValidados));
-        localStorage.setItem('focusrei_premium', premiumValidado ? 'true' : 'false');
-        if (ultimaValidada) localStorage.setItem('focusrei_ultima_atualizacao', ultimaValidada);
-        if (codigosValidados) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(codigosValidados));
-        if (metasValidadas) {
-          metas = metasValidadas;
-          localStorage.setItem('focusrei_metas', JSON.stringify(metas));
-        }
-        if (temaValidado) aplicarTema(temaValidado);
-
-        gastos = gastosValidados;
-        isPremium = premiumValidado;
-
-        atualizarStatus();
-        atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
-        atualizarInfoAjustes();
-        renderizarMetas();
-
-        alert('✅ Backup restaurado com sucesso!');
+      let dados;
+      try {
+        dados = validarBackup(bruto);
       } catch (erro) {
         console.error(erro);
-        alert('❌ Erro ao ler o arquivo. Verifique se é um backup válido.');
+        alert('❌ ' + erro.message);
+        return;
       }
+
+      if (!confirm('⚠️ Isso vai substituir todos os seus dados atuais. Continuar?')) return;
+
+      localStorage.setItem('focusrei_gastos', JSON.stringify(dados.gastos));
+      localStorage.setItem('focusrei_premium', dados.premium ? 'true' : 'false');
+      if (dados.ultima) localStorage.setItem('focusrei_ultima_atualizacao', dados.ultima);
+      if (dados.codigos) localStorage.setItem('focusrei_codigos_usados', JSON.stringify(dados.codigos));
+      if (dados.metas) {
+        metas = dados.metas;
+        localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+      }
+      if (dados.tema) aplicarTema(dados.tema);
+
+      gastos = dados.gastos;
+      isPremium = dados.premium;
+
+      atualizarStatus();
+      atualizarListaGastos(false); // não sobrescreve o timestamp restaurado
+      atualizarInfoAjustes();
+      renderizarMetas();
+
+      alert('✅ Backup restaurado com sucesso!');
     };
     leitor.readAsText(arquivo);
     event.target.value = '';
@@ -994,15 +1006,6 @@
     });
     document.getElementById('totalGastos').textContent = formatarMoeda(total);
     renderizarGraficoGastos();
-    const addBtn = document.getElementById('addGastoBtn');
-    const upBtn = document.getElementById('upgradeGastosBtn');
-    if (!isPremium && gastos.length >= MAX_GASTOS_FREE) {
-      addBtn.style.display = 'none';
-      upBtn.style.display = 'block';
-    } else {
-      addBtn.style.display = 'block';
-      upBtn.style.display = 'none';
-    }
     if (salvar) {
       localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
       registrarAtualizacao();
@@ -1010,7 +1013,6 @@
   }
 
   document.getElementById('addGastoBtn').addEventListener('click', () => {
-    if (!isPremium && gastos.length >= MAX_GASTOS_FREE) { abrirModal(); return; }
     const desc = document.getElementById('descricaoGasto').value.trim();
     const valor = parseValorMonetario(document.getElementById('valorGasto').value);
     if (!desc || isNaN(valor) || valor <= 0) return alert('Preencha corretamente. O valor aceita vírgula (ex: 25,50).');
@@ -1031,8 +1033,6 @@
       if (e.key === 'Enter') document.getElementById('addGastoBtn').click();
     });
   });
-
-  document.getElementById('upgradeGastosBtn').addEventListener('click', abrirModal);
 
   // ============ METAS ============
   function salvarMetas() {

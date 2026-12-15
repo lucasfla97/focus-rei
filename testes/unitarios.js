@@ -1,0 +1,219 @@
+'use strict';
+
+// Testes unitários do Focus Rei, sem dependências.
+// Extrai o <script> do index.html e executa num DOM mínimo simulado.
+// Uso: node testes/unitarios.js
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const match = html.match(/<script>([\s\S]*?)<\/script>/);
+if (!match) {
+  console.error('Script inline não encontrado em index.html');
+  process.exit(1);
+}
+
+// ---------- DOM mínimo ----------
+function criarElemento() {
+  return {
+    style: {},
+    dataset: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    value: '',
+    textContent: '',
+    innerHTML: '',
+    className: '',
+    selectedOptions: [{ value: 'cdb100', dataset: { taxa: '13.75', ir: 'true' } }],
+    setAttribute() {},
+    getAttribute() { return null; },
+    addEventListener() {},
+    appendChild() {},
+    append() {},
+    remove() {},
+    focus() {},
+    querySelectorAll() { return []; }
+  };
+}
+
+const elementos = new Map();
+const documentStub = {
+  getElementById(id) {
+    if (!elementos.has(id)) elementos.set(id, criarElemento());
+    return elementos.get(id);
+  },
+  querySelectorAll() { return []; },
+  querySelector() { return criarElemento(); },
+  createElement() { return criarElemento(); },
+  addEventListener() {},
+  body: criarElemento()
+};
+
+const armazenamento = new Map();
+const localStorageStub = {
+  getItem: chave => (armazenamento.has(chave) ? armazenamento.get(chave) : null),
+  setItem: (chave, valor) => armazenamento.set(chave, String(valor)),
+  removeItem: chave => armazenamento.delete(chave),
+  clear: () => armazenamento.clear()
+};
+
+const contexto = {
+  document: documentStub,
+  localStorage: localStorageStub,
+  alert() {},
+  confirm: () => true,
+  prompt: () => null,
+  console,
+  setTimeout,
+  clearTimeout,
+  URL,
+  Blob,
+  FileReader: function () {},
+  Date,
+  Math,
+  JSON
+};
+contexto.window = contexto;
+vm.createContext(contexto);
+vm.runInContext(match[1], contexto);
+
+// ---------- micro-framework ----------
+let total = 0;
+let falhas = 0;
+
+function teste(nome, fn) {
+  total++;
+  try {
+    fn();
+  } catch (erro) {
+    falhas++;
+    console.error(`✗ ${nome}\n   ${erro.message}`);
+  }
+}
+
+function igual(real, esperado, detalhe = '') {
+  const a = JSON.stringify(real);
+  const b = JSON.stringify(esperado);
+  if (a !== b) throw new Error(`${detalhe}esperado ${b}, recebido ${a}`);
+}
+
+function verdade(condicao, mensagem) {
+  if (!condicao) throw new Error(mensagem);
+}
+
+function lanca(fn, padraoMensagem) {
+  try {
+    fn();
+  } catch (erro) {
+    if (padraoMensagem && !padraoMensagem.test(erro.message)) {
+      throw new Error(`mensagem inesperada: ${erro.message}`);
+    }
+    return;
+  }
+  throw new Error('deveria ter lançado erro');
+}
+
+// ---------- testes ----------
+teste('formatarMoeda usa padrão pt-BR', () => {
+  const texto = contexto.formatarMoeda(25.5);
+  verdade(texto.includes('25,50'), `esperado "25,50" em ${texto}`);
+});
+
+teste('parseValorMonetario aceita vírgula', () => igual(contexto.parseValorMonetario('25,50'), 25.5));
+teste('parseValorMonetario aceita ponto', () => igual(contexto.parseValorMonetario('25.50'), 25.5));
+teste('parseValorMonetario aceita milhar', () => igual(contexto.parseValorMonetario('1.234,56'), 1234.56));
+teste('parseValorMonetario rejeita vazio', () => verdade(Number.isNaN(contexto.parseValorMonetario('')), 'deveria ser NaN'));
+teste('parseValorMonetario rejeita texto', () => verdade(Number.isNaN(contexto.parseValorMonetario('abc')), 'deveria ser NaN'));
+
+teste('normalizarGastos descarta registros inválidos', () => {
+  const r = contexto.normalizarGastos([
+    { descricao: 'ok', valor: 10 },
+    { descricao: '', valor: 5 },
+    { descricao: 'negativo', valor: -1 },
+    null,
+    { descricao: 'texto', valor: 'abc' }
+  ]);
+  igual(r.length, 1);
+});
+
+teste('normalizarGastos aplica padrões de categoria e data', () => {
+  const r = contexto.normalizarGastos([{ descricao: '  Café  ', valor: '7.5' }])[0];
+  igual(r.descricao, 'Café');
+  igual(r.valor, 7.5);
+  igual(r.categoria, 'outros');
+  igual(r.criadoEm, null);
+});
+
+teste('normalizarGastos preserva categoria e data válidas', () => {
+  const r = contexto.normalizarGastos([{
+    descricao: 'Uber', valor: 12, categoria: 'transporte', criadoEm: '2024-01-01T10:00:00.000Z'
+  }])[0];
+  igual(r.categoria, 'transporte');
+  igual(r.criadoEm, '2024-01-01T10:00:00.000Z');
+});
+
+teste('normalizarGastos limita descrição a 200 caracteres', () => {
+  const r = contexto.normalizarGastos([{ descricao: 'x'.repeat(300), valor: 1 }])[0];
+  igual(r.descricao.length, 200);
+});
+
+teste('normalizarMetas descarta inválidas', () => {
+  const r = contexto.normalizarMetas([
+    { nome: 'Viagem', valor: 5000 },
+    { nome: '', valor: 100 },
+    { nome: 'Sem valor', valor: 0 },
+    null
+  ]);
+  igual(r.length, 1);
+  igual(r[0].nome, 'Viagem');
+  verdade(typeof r[0].id === 'string' && r[0].id.length > 0, 'id deveria ser gerado');
+});
+
+teste('normalizarMetas preserva id válido e investido', () => {
+  const r = contexto.normalizarMetas([{ id: 'm1', nome: 'Reserva', valor: 1000, investido: 250.5 }])[0];
+  igual(r.id, 'm1');
+  igual(r.investido, 250.5);
+});
+
+teste('validarBackup rejeita objeto que não é backup', () => {
+  lanca(() => contexto.validarBackup({ foo: 1 }), /inválido/i);
+});
+
+teste('validarBackup rejeita gastos corrompidos', () => {
+  lanca(() => contexto.validarBackup({ focusrei_gastos: 'nao-json' }), /corrompido/i);
+});
+
+teste('validarBackup aceita backup completo', () => {
+  const r = contexto.validarBackup({
+    focusrei_gastos: JSON.stringify([{ descricao: 'Café', valor: 7.5 }]),
+    focusrei_premium: 'true',
+    ultimaAtualizacao: '2024-01-01T00:00:00.000Z',
+    focusrei_codigos_usados: JSON.stringify(['FOCUS-8X2K']),
+    focusrei_metas: JSON.stringify([{ id: 'm1', nome: 'Viagem', valor: 5000, investido: 1000 }]),
+    focusrei_tema: 'ocean'
+  });
+  igual(r.gastos.length, 1);
+  igual(r.premium, true);
+  igual(r.ultima, '2024-01-01T00:00:00.000Z');
+  igual(r.codigos, ['FOCUS-8X2K']);
+  igual(r.metas.length, 1);
+  igual(r.tema, 'ocean');
+});
+
+teste('validarBackup compatível com backup antigo (v1.2)', () => {
+  const r = contexto.validarBackup({ focusrei_gastos: '[]', focusrei_premium: 'false' });
+  igual(r.gastos, []);
+  igual(r.premium, false);
+  igual(r.ultima, null);
+  igual(r.codigos, null);
+  igual(r.metas, null);
+  igual(r.tema, null);
+});
+
+// ---------- resumo ----------
+if (falhas > 0) {
+  console.error(`\n${falhas} de ${total} testes falharam.`);
+  process.exit(1);
+}
+console.log(`✅ ${total}/${total} testes passaram.`);

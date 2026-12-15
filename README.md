@@ -48,6 +48,14 @@ Use a aba **⚙️ Ajustes** para exportar um backup `.json` antes de limpar o n
 - [ ] Login e backup na nuvem (Supabase)
 - [ ] PWA (instalável no celular)
 
+## 🧪 Testes
+
+```bash
+node testes/unitarios.js
+```
+
+Cobre o parser de valores pt-BR, a normalização de gastos/metas e a validação de backups.
+
 ## 📄 Licença
 
 MIT — veja [LICENSE](LICENSE).
