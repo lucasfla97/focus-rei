@@ -492,9 +492,12 @@
     <div class="card">
       <h3>☁️ Conta e nuvem</h3>
       <div id="nuvemDeslogado">
-        <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Entre com seu e-mail para guardar os dados na nuvem e acessar de outros dispositivos.</p>
-        <input type="email" id="nuvemEmail" placeholder="seu@email.com" aria-label="E-mail da conta">
-        <button id="nuvemEntrarBtn">Entrar / criar conta</button>
+        <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Entre para guardar os dados na nuvem e acessar de outros dispositivos.</p>
+        <input type="email" id="nuvemEmail" placeholder="seu@email.com" aria-label="E-mail da conta" autocomplete="email">
+        <input type="password" id="nuvemSenha" placeholder="Senha (mínimo 6 caracteres)" aria-label="Senha da conta" autocomplete="current-password">
+        <button id="nuvemEntrarBtn">Entrar</button>
+        <button id="nuvemCriarBtn" class="premium">Criar conta</button>
+        <button id="nuvemLinkBtn" style="background:rgba(255,255,255,0.1); color:#e2e8f0;">✉️ Entrar por link no e-mail</button>
       </div>
       <div id="nuvemLogado" style="display:none;">
         <p style="font-size:0.85rem; margin-bottom:12px;">Conectado como <strong id="nuvemUsuario"></strong></p>
@@ -1285,16 +1288,61 @@
     return sessao;
   }
 
-  document.getElementById('nuvemEntrarBtn').addEventListener('click', async () => {
+  function camposNuvem() {
     const email = document.getElementById('nuvemEmail').value.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return statusNuvem('Informe um e-mail válido.', true);
-    if (!/^https?:$/.test(location.protocol)) return statusNuvem('Abra o app pelo site publicado (https) para entrar na nuvem.', true);
+    const senha = document.getElementById('nuvemSenha').value;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      statusNuvem('Informe um e-mail válido.', true);
+      return null;
+    }
+    return { email, senha };
+  }
+
+  function sessaoDaResposta(r) {
+    return {
+      access: r.access_token,
+      refresh: r.refresh_token,
+      expira: Date.now() + (r.expires_in || 3600) * 1000
+    };
+  }
+
+  async function autenticar(criar) {
+    const campos = camposNuvem();
+    if (!campos) return;
+    if (campos.senha.length < 6) return statusNuvem('A senha precisa ter pelo menos 6 caracteres.', true);
+    statusNuvem(criar ? 'Criando conta...' : 'Entrando...');
+    try {
+      const r = await apiNuvem(
+        criar ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password',
+        { method: 'POST', body: JSON.stringify({ email: campos.email, password: campos.senha }) }
+      );
+      const sessao = r && r.access_token ? r : (r && r.session);
+      if (!sessao || !sessao.access_token) throw new Error('Confirme seu e-mail antes de entrar.');
+      salvarSessao(sessaoDaResposta(sessao));
+      document.getElementById('nuvemSenha').value = '';
+      atualizarNuvemUI();
+      statusNuvem(criar ? '✅ Conta criada e conectada.' : '✅ Bem-vindo de volta!');
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
+  }
+
+  document.getElementById('nuvemEntrarBtn').addEventListener('click', () => autenticar(false));
+  document.getElementById('nuvemCriarBtn').addEventListener('click', () => autenticar(true));
+  document.getElementById('nuvemSenha').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('nuvemEntrarBtn').click();
+  });
+
+  document.getElementById('nuvemLinkBtn').addEventListener('click', async () => {
+    const campos = camposNuvem();
+    if (!campos) return;
+    if (!/^https?:$/.test(location.protocol)) return statusNuvem('Abra o app pelo site publicado (https) para entrar por link.', true);
     statusNuvem('Enviando link de acesso...');
     try {
       const redirecionar = location.origin + location.pathname;
       await apiNuvem('/auth/v1/otp?redirect_to=' + encodeURIComponent(redirecionar), {
         method: 'POST',
-        body: JSON.stringify({ email, create_user: true })
+        body: JSON.stringify({ email: campos.email, create_user: true })
       });
       statusNuvem('✅ Link enviado! Abra seu e-mail e clique no link de acesso.');
     } catch (erro) {
