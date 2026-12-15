@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A0E14">
+<meta name="description" content="Focus Rei · Finanças pessoais simples e privadas. Organize gastos, orçamento, metas e investimentos no seu navegador. Sem cadastro.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100'%3E%3Crect width='120' height='100' rx='22' fill='%230A0E14'/%3E%3Cpath d='M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z' fill='%23F0C45A'/%3E%3Crect x='18' y='80' width='84' height='8' rx='4' fill='%23F0C45A'/%3E%3C/svg%3E">
+<title>Focus Rei · Seu dinheiro, seu reino</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+:root{
+  --noite:#0A0E14; --superficie:#12161E; --ouro:#F0C45A; --ouro-prof:#C99A33;
+  --marfim:#F4EFE4; --ardosia:#94A3B8; --azul:#38BDF8; --verde:#34D399;
+  --linha:rgba(244,239,228,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(circle at 20% 10%, #17202e, var(--noite) 55%);color:var(--marfim);font-family:Inter,system-ui,sans-serif;line-height:1.6;min-height:100vh}
+a{color:var(--azul);text-decoration:none}
+.wrap{width:min(1040px,100% - 40px);margin:0 auto}
+.serif{font-family:Fraunces,Georgia,serif}
+header{padding:22px 0;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;color:var(--ouro)}
+.logo b{font-family:Fraunces,Georgia,serif;font-size:1.4rem;color:var(--marfim)}
+nav{display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:.9rem}
+nav a{color:var(--ardosia)}
+nav a:hover{color:var(--marfim)}
+.btn{display:inline-block;padding:12px 22px;border-radius:14px;font-weight:700;font-size:.9rem;border:1px solid transparent;cursor:pointer}
+.btn-ouro{background:linear-gradient(135deg,var(--ouro),var(--ouro-prof));color:#20160a}
+.btn-ghost{background:transparent;color:var(--marfim);border-color:var(--linha)}
+.hero{text-align:center;padding:64px 0 48px}
+.hero .coroa{color:var(--ouro);margin-bottom:10px}
+.hero h1{font-size:clamp(2.2rem,6vw,3.6rem);line-height:1.1;letter-spacing:-1px}
+.hero h1 span{color:var(--ouro)}
+.hero p{max-width:56ch;margin:18px auto 0;color:var(--ardosia);font-size:1.05rem}
+.hero .acoes{display:flex;gap:12px;justify-content:center;margin-top:28px;flex-wrap:wrap}
+.trust{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;color:var(--ardosia);font-size:.8rem;margin-top:22px}
+.trust span{display:flex;align-items:center;gap:6px}
+section{padding:48px 0;border-top:1px solid var(--linha)}
+.titulo-secao{text-align:center;margin-bottom:8px;font-size:clamp(1.5rem,3.4vw,2.1rem)}
+.subtitulo{text-align:center;color:var(--ardosia);max-width:60ch;margin:0 auto 32px;font-size:.95rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--superficie);border:1px solid var(--linha);border-radius:18px;padding:22px}
+.card .emoji{font-size:1.6rem}
+.card h3{font-size:1rem;margin:10px 0 6px}
+.card p{color:var(--ardosia);font-size:.86rem}
+.privacidade{display:flex;gap:24px;align-items:center;flex-wrap:wrap;justify-content:center;text-align:left}
+.privacidade .texto{max-width:56ch}
+.privacidade h2{font-size:1.6rem;margin-bottom:10px}
+.privacidade p{color:var(--ardosia);font-size:.92rem;margin-bottom:8px}
+.escudo{font-size:4rem;filter:drop-shadow(0 0 20px rgba(240,196,90,.35))}
+.planos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;max-width:720px;margin:0 auto}
+.plano{background:var(--superficie);border:1px solid var(--linha);border-radius:20px;padding:26px}
+.plano.destaque{border-color:rgba(240,196,90,.5)}
+.plano h3{font-family:Fraunces,Georgia,serif;font-size:1.2rem;margin-bottom:4px}
+.plano .preco{font-size:1.6rem;font-weight:700;color:var(--ouro);margin:8px 0}
+.plano .preco small{font-size:.75rem;color:var(--ardosia);font-weight:400}
+.plano ul{list-style:none;margin:14px 0;display:grid;gap:8px;font-size:.88rem;color:var(--ardosia)}
+.plano li::before{content:"✓ ";color:var(--verde);font-weight:700}
+.plano .em-breve{font-size:.7rem;border:1px solid var(--linha);border-radius:20px;padding:2px 8px;color:var(--ardosia);margin-left:6px}
+.aviso{text-align:center;color:var(--ardosia);font-size:.78rem;margin-top:18px}
+details{background:var(--superficie);border:1px solid var(--linha);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+details summary{cursor:pointer;font-weight:600;font-size:.92rem}
+details p{color:var(--ardosia);font-size:.86rem;margin-top:8px}
+.cta-final{text-align:center;padding:56px 0}
+.cta-final h2{font-size:clamp(1.6rem,4vw,2.4rem);margin-bottom:12px}
+.cta-final p{color:var(--ardosia);margin-bottom:22px}
+footer{border-top:1px solid var(--linha);padding:26px 0 40px;color:var(--ardosia);font-size:.8rem;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer a{color:var(--ardosia)}
+footer a:hover{color:var(--marfim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <a class="logo" href="../" aria-label="Focus Rei">
+      <svg viewBox="0 0 120 100" width="34" height="28" aria-hidden="true"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+      <b>Focus Rei</b>
+    </a>
+    <nav>
+      <a href="#recursos">Funcionalidades</a>
+      <a href="#privacidade">Privacidade</a>
+      <a href="#planos">Planos</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-ouro" href="../">Abrir o app</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="coroa">
+        <svg viewBox="0 0 120 100" width="72" height="60" aria-hidden="true"><path d="M18 76 V38 L40 55 L60 24 L80 55 L102 38 V76 Z" fill="currentColor"/><rect x="18" y="80" width="84" height="8" rx="4" fill="currentColor"/></svg>
+      </div>
+      <h1 class="serif">Seu dinheiro, <span>seu reino.</span></h1>
+      <p>Organize gastos, orçamento, metas e investimentos direto no navegador. Sem planilhas, sem drama e sem cadastro obrigatório.</p>
+      <div class="acoes">
+        <a class="btn btn-ouro" href="../">Abrir o app grátis</a>
+        <a class="btn btn-ghost" href="#recursos">Ver funcionalidades</a>
+      </div>
+      <div class="trust">
+        <span>🔒 Fica no seu navegador</span>
+        <span>🆓 Grátis para usar</span>
+        <span>🇧🇷 Feito em português</span>
+      </div>
+    </div>
+
+    <section id="recursos">
+      <h2 class="titulo-secao serif">O essencial para dominar o mês</h2>
+      <p class="subtitulo">Ferramentas de verdade, sem cadastro para começar.</p>
+      <div class="cards">
+        <div class="card"><div class="emoji">💸</div><h3>Controle de gastos</h3><p>Registre despesas por categoria, com data e total em tempo real.</p></div>
+        <div class="card"><div class="emoji">📊</div><h3>Gráfico por categoria</h3><p>Veja no mesmo instante para onde seu dinheiro está indo.</p></div>
+        <div class="card"><div class="emoji">🧮</div><h3>Regras de orçamento</h3><p>50-30-20, 70-20-10 e outras regras calculadas para a sua renda.</p></div>
+        <div class="card"><div class="emoji">📈</div><h3>Simulador de investimentos</h3><p>Juros compostos com IR regressivo estimado. Educativo e transparente.</p></div>
+        <div class="card"><div class="emoji">🎯</div><h3>Metas financeiras</h3><p>Crie metas, aporte aos poucos e acompanhe a barra de progresso.</p></div>
+        <div class="card"><div class="emoji">💾</div><h3>Backup e restauração</h3><p>Exporte um arquivo JSON e restaure quando quiser. Nada se perde.</p></div>
+      </div>
+    </section>
+
+    <section id="privacidade">
+      <div class="privacidade">
+        <div class="escudo" aria-hidden="true">🛡️</div>
+        <div class="texto">
+          <h2 class="serif">Privacidade por arquitetura</h2>
+          <p>Seus gastos e metas ficam no armazenamento do seu próprio navegador. Nada é enviado para servidores nossos.</p>
+          <p>Se você quiser, pode criar uma conta opcional para guardar um backup na nuvem e acessar de outro dispositivo. A escolha é sempre sua.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="planos">
+      <h2 class="titulo-secao serif">Planos simples</h2>
+      <p class="subtitulo">O essencial é gratuito de verdade. O premium apoia o projeto e adiciona conveniência.</p>
+      <div class="planos">
+        <div class="plano">
+          <h3>Gratuito</h3>
+          <div class="preco">R$ 0</div>
+          <ul>
+            <li>Gastos ilimitados com categorias</li>
+            <li>Gráfico por categoria</li>
+            <li>Orçamento por regras</li>
+            <li>Simulador de investimentos</li>
+            <li>Metas financeiras</li>
+            <li>Temas e backup JSON</li>
+            <li>Conta opcional com backup na nuvem</li>
+          </ul>
+          <a class="btn btn-ouro" href="../" style="display:block;text-align:center">Começar grátis</a>
+        </div>
+        <div class="plano destaque">
+          <h3>Premium <span class="em-breve">em construção</span></h3>
+          <div class="preco">Em breve <small>· apoie o projeto</small></div>
+          <ul>
+            <li>Relatórios financeiros avançados</li>
+            <li>Conselheiro com IA</li>
+            <li>Sincronização automática entre dispositivos</li>
+            <li>Lembretes de contas e metas</li>
+            <li>Suporte prioritário</li>
+          </ul>
+          <a class="btn btn-ghost" href="../" style="display:block;text-align:center">Conhecer o app</a>
+        </div>
+      </div>
+      <p class="aviso">Recursos premium ainda estão em desenvolvimento. O app gratuito continua completo para organizar suas finanças.</p>
+    </section>
+
+    <section id="faq">
+      <h2 class="titulo-secao serif">Perguntas frequentes</h2>
+      <p class="subtitulo">O que todo mundo pergunta antes de começar.</p>
+      <details open><summary>É grátis mesmo?</summary><p>Sim. As funções essenciais de organização financeira são gratuitas e sem limite de gastos registrados.</p></details>
+      <details><summary>Preciso criar conta?</summary><p>Não. O app funciona direto no navegador. A conta é opcional, só para backup na nuvem entre dispositivos.</p></details>
+      <details><summary>Onde ficam meus dados?</summary><p>No seu próprio navegador. Você pode exportar um backup em JSON a qualquer momento. Se criar conta, pode guardar uma cópia na nuvem.</p></details>
+      <details><summary>Funciona no celular?</summary><p>Sim, a interface é responsiva e funciona no navegador do celular. Uma versão instalável (PWA) está no roadmap.</p></details>
+      <details><summary>Perco tudo se limpar o navegador?</summary><p>Os dados locais podem ser apagados junto com o cache. Por isso existe o backup: exporte o JSON (ou guarde na nuvem) antes.</p></details>
+    </section>
+
+    <section class="cta-final">
+      <h2 class="serif">Assuma o comando do seu dinheiro.</h2>
+      <p>Sem cadastro. Sem planilha. Comece agora.</p>
+      <a class="btn btn-ouro" href="../">Abrir o app grátis</a>
+    </section>
+  </main>
+
+  <footer>
+    <span>👑 Focus Rei · Seu dinheiro, seu reino. © 2026</span>
+    <span><a href="../">App</a> · <a href="https://github.com/lucasfla97/focus-rei" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+  </footer>
+
+</div>
+</body>
+</html>
