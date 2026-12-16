@@ -1568,8 +1568,10 @@
         });
         sessao = { access: r.access_token, refresh: r.refresh_token, expira: Date.now() + (r.expires_in || 3600) * 1000 };
         salvarSessao(sessao);
-      } catch {
-        salvarSessao(null);
+      } catch (erro) {
+        // Só descarta a sessão se o servidor recusou o token.
+        // Falha de rede mantém a sessão para tentar de novo depois.
+        if (/invalid|expired|revoked|401|400/i.test(erro.message)) salvarSessao(null);
         return null;
       }
     }
@@ -1865,10 +1867,10 @@
   let syncAgendado = null;
 
   // Sincronização automática com debounce: agrupa várias alterações numa só.
-  function agendarSync() {
+  function agendarSync(atraso = 1500) {
     if (!lerSessao()) return;
     clearTimeout(syncAgendado);
-    syncAgendado = setTimeout(() => sincronizarNuvem({ silencioso: true }), 1500);
+    syncAgendado = setTimeout(() => sincronizarNuvem({ silencioso: true }), atraso);
   }
 
   async function sincronizarNuvem(opcoes = {}) {
@@ -1899,6 +1901,9 @@
         statusNuvem('❌ Sessão inválida. Entre novamente.', true);
       } else {
         statusNuvem('❌ ' + erro.message, true);
+        // Falha de rede: tenta de novo em 30 s (se estiver online agora).
+        if (/failed to fetch|network|load failed/i.test(erro.message)
+          && (typeof navigator === 'undefined' || navigator.onLine)) agendarSync(30000);
       }
     } finally {
       sincronizando = false;
