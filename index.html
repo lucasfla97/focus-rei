@@ -310,6 +310,19 @@
     .meta-bar i { display: block; height: 100%; background: linear-gradient(90deg, #34d399, #0ea472); border-radius: 10px; }
     .meta-acoes { display: flex; gap: 6px; }
     .meta-acoes button { width: auto; padding: 3px 8px; margin: 0; font-size: 0.7rem; text-transform: none; }
+    .sugestoes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .sug-btn {
+      width: auto; padding: 6px 10px; margin: 0; font-size: 0.7rem; text-transform: none;
+      background: rgba(56,189,248,0.12); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3);
+    }
+    .dialogo { padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; margin-bottom: 8px; line-height: 1.5; }
+    .dialogo.pergunta { background: rgba(240,196,90,0.12); border: 1px solid rgba(240,196,90,0.25); }
+    .dialogo.resposta { background: rgba(52,211,153,0.08); border: 1px solid rgba(52,211,153,0.2); }
+    .insight {
+      padding: 12px; border-radius: 12px; background: rgba(0,0,0,0.2);
+      border-left: 3px solid #38bdf8; margin-bottom: 8px; font-size: 0.85rem;
+    }
+    .insight b { display: block; margin-bottom: 3px; }
 
     /* Temas */
     body[data-theme="light"] {
@@ -373,6 +386,7 @@
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('contas', this)">📅 Contas</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('simulador', this)">📈 Investir</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('livros', this)">📚 Livros</button>
+    <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('conselheiro', this)">🧠 Conselheiro</button>
     <button class="tab" role="tab" aria-selected="false" onclick="mudarAba('ajustes', this)">⚙️ Ajustes</button>
   </div>
 
@@ -518,6 +532,20 @@
         <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Coloque o conhecimento em prática com o <strong>Focus Rei Premium</strong>.</p>
         <button class="premium" onclick="abrirModal()">Quero o Focus Rei Premium</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ABA CONSELHEIRO -->
+  <div id="tab-conselheiro" class="tab-content" style="display:none;">
+    <div class="card">
+      <h2>🧠 Conselheiro do Reino</h2>
+      <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Análise local dos seus dados. Nada sai do seu dispositivo.</p>
+      <div id="insightsConselheiro"></div>
+    </div>
+    <div class="card">
+      <h2>💬 Perguntas rápidas</h2>
+      <div class="sugestoes" id="sugestoesConselheiro"></div>
+      <div id="respostasConselheiro"></div>
     </div>
   </div>
 
@@ -735,6 +763,7 @@
     document.getElementById('tab-' + aba).style.display = 'block';
     if (aba === 'ajustes') atualizarInfoAjustes();
     if (aba === 'contas') renderizarContas();
+    if (aba === 'conselheiro') renderizarConselheiro();
   }
 
   function abrirModal() {
@@ -1494,6 +1523,170 @@
     document.getElementById('orcamentoResultado').innerHTML = html;
   });
 
+  // ============ CONSELHEIRO (análise local, sem IA externa) ============
+  function gastosAtivos() {
+    return gastos.filter(g => !g.excluido);
+  }
+
+  function resumoFinanceiro() {
+    const ativos = gastosAtivos();
+    const porCategoria = {};
+    ativos.forEach(g => { porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + g.valor; });
+    const categorias = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
+    const total = ativos.reduce((soma, g) => soma + g.valor, 0);
+    const mesAtual = new Date().toISOString().slice(0, 7);
+    const doMes = ativos.filter(g => g.criadoEm && g.criadoEm.slice(0, 7) === mesAtual);
+    const limiteSemana = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const daSemana = ativos.filter(g => g.criadoEm && Date.parse(g.criadoEm) >= limiteSemana);
+    return {
+      ativos,
+      total,
+      categorias,
+      doMes,
+      totalMes: doMes.reduce((s, g) => s + g.valor, 0),
+      daSemana,
+      totalSemana: daSemana.reduce((s, g) => s + g.valor, 0),
+      metasAtivas: metas.filter(m => !m.excluido)
+    };
+  }
+
+  function nomeCategoria(chave) {
+    return (CATEGORIAS[chave] || CATEGORIAS.outros).nome;
+  }
+
+  function gerarInsights() {
+    const r = resumoFinanceiro();
+    const insights = [];
+    if (r.ativos.length === 0) {
+      insights.push({ titulo: 'Comece registrando', texto: 'Registre seu primeiro gasto na aba 💸 Gastos que eu começo a analisar seus números.' });
+      return insights;
+    }
+
+    const [catTop, valorTop] = r.categorias[0];
+    const pctTop = Math.round((valorTop / r.total) * 100);
+    insights.push({
+      titulo: 'Maior gasto: ' + nomeCategoria(catTop),
+      texto: formatarMoeda(valorTop) + ' (' + pctTop + '% do total). ' + (pctTop >= 40 ? 'Concentração alta: vale revisar essa categoria.' : 'Concentração sob controle.')
+    });
+
+    insights.push({
+      titulo: 'Este mês',
+      texto: r.doMes.length
+        ? formatarMoeda(r.totalMes) + ' em ' + r.doMes.length + ' gasto(s) registrado(s).'
+        : 'Nenhum gasto registrado este mês ainda.'
+    });
+
+    insights.push({
+      titulo: 'Últimos 7 dias',
+      texto: r.daSemana.length
+        ? formatarMoeda(r.totalSemana) + ' em ' + r.daSemana.length + ' gasto(s) · média de ' + formatarMoeda(r.totalSemana / 7) + ' por dia.'
+        : 'Nenhum gasto nos últimos 7 dias.'
+    });
+
+    r.metasAtivas.forEach(meta => {
+      const pct = Math.min(Math.round((meta.investido / meta.valor) * 100), 100);
+      insights.push({
+        titulo: 'Meta: ' + meta.nome,
+        texto: pct + '% concluída (' + formatarMoeda(meta.investido) + ' de ' + formatarMoeda(meta.valor) + ').'
+          + (pct >= 100 ? ' 🏆 Concluída!' : ' Falta ' + formatarMoeda(Math.max(meta.valor - meta.investido, 0)) + '.')
+      });
+    });
+
+    const renda = parseValorMonetario(document.getElementById('rendaMensal').value);
+    if (!isNaN(renda) && renda > 0) {
+      const comprometida = Math.round((r.totalMes / renda) * 100);
+      insights.push({
+        titulo: 'Gastos do mês vs. renda',
+        texto: comprometida + '% da renda informada (' + formatarMoeda(r.totalMes) + ' de ' + formatarMoeda(renda) + ').'
+          + (comprometida > 80 ? ' Acima do saudável: revise os essenciais.' : ' Dentro de uma faixa razoável.')
+      });
+    } else {
+      insights.push({ titulo: 'Dica', texto: 'Preencha sua renda na aba 📊 Orçamento para eu comparar seus gastos com o que você ganha.' });
+    }
+    return insights;
+  }
+
+  function renderizarConselheiro() {
+    const container = document.getElementById('insightsConselheiro');
+    container.innerHTML = '';
+    gerarInsights().forEach(item => {
+      const caixa = document.createElement('div');
+      caixa.className = 'insight';
+      const titulo = document.createElement('b');
+      titulo.textContent = item.titulo;
+      const texto = document.createElement('span');
+      texto.textContent = item.texto;
+      caixa.append(titulo, texto);
+      container.appendChild(caixa);
+    });
+  }
+
+  const PERGUNTAS_CONSELHEIRO = [
+    {
+      pergunta: 'Como estão meus gastos?',
+      responder: () => {
+        const r = resumoFinanceiro();
+        if (!r.ativos.length) return 'Ainda não há gastos registrados. Registre alguns e eu analiso.';
+        const top3 = r.categorias.slice(0, 3).map(([cat, v]) => nomeCategoria(cat) + ' (' + formatarMoeda(v) + ')').join(', ');
+        return 'Você tem ' + formatarMoeda(r.total) + ' em ' + r.ativos.length + ' gasto(s). Maiores categorias: ' + top3 + '.';
+      }
+    },
+    {
+      pergunta: 'Onde posso cortar?',
+      responder: () => {
+        const r = resumoFinanceiro();
+        if (!r.ativos.length) return 'Sem dados ainda. Registre gastos para eu apontar onde cortar.';
+        const media = r.total / r.categorias.length;
+        const acima = r.categorias.filter(([, v]) => v > media * 1.5);
+        if (acima.length) {
+          return 'Revisaria primeiro: ' + acima.map(([c, v]) => nomeCategoria(c) + ' (' + formatarMoeda(v) + ')').join(', ') + '. Estão bem acima da sua média por categoria.';
+        }
+        const alvo = r.categorias[0];
+        return 'Seus gastos estão distribuídos. A categoria com mais peso é ' + nomeCategoria(alvo[0]) + ' (' + formatarMoeda(alvo[1]) + ') — comece por ela.';
+      }
+    },
+    {
+      pergunta: 'Como estão minhas metas?',
+      responder: () => {
+        const ativas = metas.filter(m => !m.excluido);
+        if (!ativas.length) return 'Nenhuma meta criada. Vá em 📈 Investir → Metas Financeiras e crie uma.';
+        return ativas.map(m => m.nome + ': ' + Math.min(Math.round(m.investido / m.valor * 100), 100) + '% (' + formatarMoeda(m.investido) + ' de ' + formatarMoeda(m.valor) + ')').join(' · ');
+      }
+    },
+    {
+      pergunta: 'Quanto gastei esta semana?',
+      responder: () => {
+        const r = resumoFinanceiro();
+        return r.daSemana.length
+          ? formatarMoeda(r.totalSemana) + ' em ' + r.daSemana.length + ' gasto(s) nos últimos 7 dias (média de ' + formatarMoeda(r.totalSemana / 7) + '/dia).'
+          : 'Nenhum gasto nos últimos 7 dias. 👑';
+      }
+    }
+  ];
+
+  function responderPergunta(item) {
+    const caixa = document.getElementById('respostasConselheiro');
+    const pergunta = document.createElement('div');
+    pergunta.className = 'dialogo pergunta';
+    pergunta.textContent = '👤 ' + item.pergunta;
+    const resposta = document.createElement('div');
+    resposta.className = 'dialogo resposta';
+    resposta.textContent = '🧠 ' + item.responder();
+    caixa.append(pergunta, resposta);
+    caixa.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function montarSugestoes() {
+    const container = document.getElementById('sugestoesConselheiro');
+    PERGUNTAS_CONSELHEIRO.forEach(item => {
+      const botao = document.createElement('button');
+      botao.className = 'sug-btn';
+      botao.textContent = item.pergunta;
+      botao.addEventListener('click', () => responderPergunta(item));
+      container.appendChild(botao);
+    });
+  }
+
   // ============ PREMIUM ============
   document.getElementById('ativarCodigoBtn').addEventListener('click', () => {
     const codigo = document.getElementById('codigoInput').value.trim().toUpperCase();
@@ -1930,6 +2123,8 @@
   document.getElementById('mesContas').value = dataHoje().slice(0, 7);
   document.getElementById('contaData').value = dataHoje();
   renderizarContas();
+  montarSugestoes();
+  renderizarConselheiro();
   capturarSessaoDaUrl();
   atualizarNuvemUI();
   abrirRecuperacao();
