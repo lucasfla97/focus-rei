@@ -323,6 +323,10 @@
       border-left: 3px solid #38bdf8; margin-bottom: 8px; font-size: 0.85rem;
     }
     .insight b { display: block; margin-bottom: 3px; }
+    .rel-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .rel-metric { background: rgba(0,0,0,0.2); border-radius: 14px; padding: 10px; }
+    .rel-metric span { display: block; color: #94a3b8; font-size: 0.7rem; margin-bottom: 4px; }
+    @media (max-width: 480px) { .rel-grid { grid-template-columns: 1fr; } }
 
     /* Temas */
     body[data-theme="light"] {
@@ -575,6 +579,22 @@
       <h2>🧠 Conselheiro do Reino</h2>
       <p style="font-size:0.8rem; color:#94a3b8; margin-bottom:12px;">Análise local dos seus dados. Nada sai do seu dispositivo.</p>
       <div id="insightsConselheiro"></div>
+    </div>
+    <div class="card">
+      <h2>📊 Relatórios</h2>
+      <label for="relatorioMes">Mês analisado</label>
+      <input type="month" id="relatorioMes" aria-label="Mês do relatório">
+      <div class="rel-grid">
+        <div class="rel-metric"><span>RECEITAS</span><strong id="relReceitasVal" style="color:#34d399;">R$ 0,00</strong></div>
+        <div class="rel-metric"><span>DESPESAS</span><strong id="relDespesasVal" style="color:#fb7185;">R$ 0,00</strong></div>
+        <div class="rel-metric"><span>SALDO</span><strong id="relSaldoVal">R$ 0,00</strong></div>
+      </div>
+      <div id="relatorioComparacao" style="margin-bottom:14px;"></div>
+      <p style="font-weight:600; font-size:0.85rem; margin-bottom:8px;">Despesas — últimos 6 meses</p>
+      <div id="relatorioMeses"></div>
+      <p style="font-weight:600; font-size:0.85rem; margin:12px 0 8px;">Maiores despesas do mês</p>
+      <div id="relatorioTopCategorias"></div>
+      <button id="exportarCsvBtn">📥 Exportar CSV do mês</button>
     </div>
     <div class="card">
       <h2>💬 Perguntas rápidas</h2>
@@ -1927,6 +1947,215 @@
     return (CATEGORIAS[chave] || CATEGORIAS.outros).nome;
   }
 
+  // ============ RELATÓRIOS (funções puras) ============
+  function mesDe(dataISO) {
+    return typeof dataISO === 'string' && /^\d{4}-\d{2}/.test(dataISO) ? dataISO.slice(0, 7) : null;
+  }
+
+  function mesAnterior(mes) {
+    const [ano, m] = String(mes).split('-').map(Number);
+    return new Date(Date.UTC(ano, m - 2, 1)).toISOString().slice(0, 7);
+  }
+
+  function ultimosMeses(quantidade, mesReferencia) {
+    const total = Math.max(1, Math.floor(Number(quantidade)) || 1);
+    const referencia = /^\d{4}-\d{2}$/.test(mesReferencia || '')
+      ? mesReferencia
+      : new Date().toISOString().slice(0, 7);
+    const [ano, m] = referencia.split('-').map(Number);
+    const meses = [];
+    for (let i = total - 1; i >= 0; i--) {
+      meses.push(new Date(Date.UTC(ano, m - 1 - i, 1)).toISOString().slice(0, 7));
+    }
+    return meses;
+  }
+
+  function totaisPorMes(lista, meses) {
+    const mapa = {};
+    (meses || []).forEach(mes => {
+      mapa[mes] = { mes, receitas: 0, despesas: 0, saldo: 0, quantidade: 0 };
+    });
+    (lista || []).forEach(g => {
+      if (!g || g.excluido) return;
+      const mes = mesDe(g.criadoEm);
+      if (!mes || !mapa[mes]) return;
+      const valor = Number(g.valor) || 0;
+      mapa[mes].quantidade += 1;
+      if (g.tipo === 'receita') mapa[mes].receitas += valor;
+      else mapa[mes].despesas += valor;
+    });
+    Object.values(mapa).forEach(t => { t.saldo = t.receitas - t.despesas; });
+    return mapa;
+  }
+
+  function diferencaPercentual(atual, anterior) {
+    if (!anterior) return null;
+    return Math.round(((atual - anterior) / anterior) * 100);
+  }
+
+  function gerarRelatorio(lista, mes) {
+    const mesAnt = mesAnterior(mes);
+    const totais = totaisPorMes(lista, [mesAnt, mes]);
+    const porCategoria = {};
+    (lista || []).forEach(g => {
+      if (!g || g.excluido || g.tipo === 'receita' || mesDe(g.criadoEm) !== mes) return;
+      porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + (Number(g.valor) || 0);
+    });
+    return {
+      mes,
+      mesAnterior: mesAnt,
+      atual: totais[mes],
+      anterior: totais[mesAnt],
+      diferencaDespesasPct: diferencaPercentual(totais[mes].despesas, totais[mesAnt].despesas),
+      diferencaReceitasPct: diferencaPercentual(totais[mes].receitas, totais[mesAnt].receitas),
+      topCategorias: Object.entries(porCategoria)
+        .map(([categoria, valor]) => ({ categoria, valor }))
+        .sort((a, b) => b.valor - a.valor)
+    };
+  }
+
+  function gerarCsv(lista) {
+    const escapar = v => {
+      const s = String(v ?? '').replace(/\r?\n/g, ' ');
+      return /[";]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const linhas = ['Data;Descrição;Tipo;Categoria;Valor (R$)'];
+    const ordenados = [...(lista || [])]
+      .filter(g => g && !g.excluido)
+      .sort((a, b) => String(a.criadoEm || '').localeCompare(String(b.criadoEm || '')));
+    ordenados.forEach(g => {
+      const d = typeof g.criadoEm === 'string' && g.criadoEm.length >= 10
+        ? g.criadoEm.slice(8, 10) + '/' + g.criadoEm.slice(5, 7) + '/' + g.criadoEm.slice(0, 4)
+        : '';
+      const tipo = g.tipo === 'receita' ? 'Receita' : 'Despesa';
+      const valor = (Number(g.valor) || 0).toFixed(2).replace('.', ',');
+      linhas.push([d, escapar(g.descricao), tipo, escapar(infoCategoria(g.tipo, g.categoria).nome), valor].join(';'));
+    });
+    return linhas.join('\r\n');
+  }
+
+  function rotuloMes(mes) {
+    const [ano, m] = String(mes).split('-');
+    return m + '/' + ano;
+  }
+
+  function textoDiferenca(rotulo, pct) {
+    if (pct === null) return rotulo + ': sem base no mês anterior.';
+    const seta = pct > 0 ? '▲' : pct < 0 ? '▼' : '●';
+    return rotulo + ': ' + seta + ' ' + Math.abs(pct) + '% vs. mês anterior.';
+  }
+
+  function renderizarRelatorios() {
+    const input = document.getElementById('relatorioMes');
+    const mes = /^\d{4}-\d{2}$/.test(input.value || '')
+      ? input.value
+      : new Date().toISOString().slice(0, 7);
+    const lista = gastosAtivos();
+    const rel = gerarRelatorio(lista, mes);
+
+    document.getElementById('relReceitasVal').textContent = formatarMoeda(rel.atual.receitas);
+    document.getElementById('relDespesasVal').textContent = formatarMoeda(rel.atual.despesas);
+    const saldoEl = document.getElementById('relSaldoVal');
+    saldoEl.textContent = formatarMoeda(rel.atual.saldo);
+    saldoEl.style.color = rel.atual.saldo >= 0 ? '#34d399' : '#fb7185';
+
+    const comparacao = document.getElementById('relatorioComparacao');
+    comparacao.innerHTML = '';
+    [
+      textoDiferenca('Despesas', rel.diferencaDespesasPct),
+      textoDiferenca('Receitas', rel.diferencaReceitasPct)
+    ].forEach(texto => {
+      const p = document.createElement('p');
+      p.style.cssText = 'font-size:0.82rem;color:#94a3b8;margin-bottom:4px;';
+      p.textContent = texto;
+      comparacao.appendChild(p);
+    });
+
+    const meses = ultimosMeses(6, mes);
+    const totais = totaisPorMes(lista, meses);
+    const maior = Math.max(...meses.map(m => totais[m].despesas), 1);
+    const boxMeses = document.getElementById('relatorioMeses');
+    boxMeses.innerHTML = '';
+    meses.forEach(mesItem => {
+      const t = totais[mesItem];
+      const pct = Math.round((t.despesas / maior) * 100);
+      const linha = document.createElement('div');
+      linha.className = 'cat-row';
+      const rotulos = document.createElement('div');
+      rotulos.className = 'cat-labels';
+      const nome = document.createElement('span');
+      nome.textContent = rotuloMes(mesItem);
+      const detalhe = document.createElement('span');
+      detalhe.textContent = formatarMoeda(t.despesas);
+      rotulos.append(nome, detalhe);
+      const trilho = document.createElement('div');
+      trilho.className = 'cat-track';
+      trilho.setAttribute('role', 'img');
+      trilho.setAttribute('aria-label', rotuloMes(mesItem) + ': despesas de ' + formatarMoeda(t.despesas));
+      const preenchimento = document.createElement('div');
+      preenchimento.className = 'cat-fill';
+      preenchimento.style.width = pct + '%';
+      preenchimento.style.background = mesItem === mes ? '#38bdf8' : '#8b92a5';
+      trilho.appendChild(preenchimento);
+      linha.append(rotulos, trilho);
+      boxMeses.appendChild(linha);
+    });
+
+    const boxTop = document.getElementById('relatorioTopCategorias');
+    boxTop.innerHTML = '';
+    if (rel.topCategorias.length === 0) {
+      const vazio = document.createElement('p');
+      vazio.style.cssText = 'color:#8b92a5;font-size:0.85rem;margin-bottom:12px;';
+      vazio.textContent = 'Nenhuma despesa neste mês.';
+      boxTop.appendChild(vazio);
+    } else {
+      const maiorTop = rel.topCategorias[0].valor || 1;
+      rel.topCategorias.forEach(item => {
+        const info = infoCategoria('despesa', item.categoria);
+        const linha = document.createElement('div');
+        linha.className = 'cat-row';
+        const rotulos = document.createElement('div');
+        rotulos.className = 'cat-labels';
+        const nome = document.createElement('span');
+        nome.textContent = info.emoji + ' ' + info.nome;
+        const detalhe = document.createElement('span');
+        detalhe.textContent = formatarMoeda(item.valor);
+        rotulos.append(nome, detalhe);
+        const trilho = document.createElement('div');
+        trilho.className = 'cat-track';
+        const preenchimento = document.createElement('div');
+        preenchimento.className = 'cat-fill';
+        preenchimento.style.width = Math.round((item.valor / maiorTop) * 100) + '%';
+        preenchimento.style.background = info.cor;
+        trilho.appendChild(preenchimento);
+        linha.append(rotulos, trilho);
+        boxTop.appendChild(linha);
+      });
+    }
+  }
+
+  document.getElementById('relatorioMes').addEventListener('change', renderizarRelatorios);
+
+  document.getElementById('exportarCsvBtn').addEventListener('click', () => {
+    const input = document.getElementById('relatorioMes');
+    const mes = /^\d{4}-\d{2}$/.test(input.value || '')
+      ? input.value
+      : new Date().toISOString().slice(0, 7);
+    const movimentos = gastosAtivos().filter(g => mesDe(g.criadoEm) === mes);
+    if (movimentos.length === 0) return alert('Nenhum lançamento neste mês para exportar.');
+
+    const csv = '\ufeff' + gerarCsv(movimentos);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `focusrei-${mes}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   function gerarInsights() {
     const r = resumoFinanceiro();
     const insights = [];
@@ -2002,6 +2231,7 @@
       caixa.append(titulo, texto);
       container.appendChild(caixa);
     });
+    renderizarRelatorios();
   }
 
   const PERGUNTAS_CONSELHEIRO = [
@@ -2578,6 +2808,7 @@
   document.getElementById('contaData').value = dataHoje();
   renderizarContas();
   montarSugestoes();
+  document.getElementById('relatorioMes').value = new Date().toISOString().slice(0, 7);
   renderizarConselheiro();
   capturarSessaoDaUrl();
   atualizarNuvemUI();

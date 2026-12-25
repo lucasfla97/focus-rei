@@ -373,6 +373,55 @@ teste('adaptador de sync de contas mapeia local e remoto', () => {
   igual(r.volta.excluido, false);
 });
 
+teste('ultimosMeses cruza o ano corretamente', () => {
+  igual(contexto.ultimosMeses(3, '2026-01'), ['2025-11', '2025-12', '2026-01']);
+  igual(contexto.ultimosMeses(1, '2026-06'), ['2026-06']);
+});
+
+teste('mesAnterior volta um mês', () => {
+  igual(contexto.mesAnterior('2026-01'), '2025-12');
+  igual(contexto.mesAnterior('2026-12'), '2026-11');
+});
+
+teste('totaisPorMes separa receitas/despesas e ignora excluídos', () => {
+  const r = contexto.totaisPorMes([
+    { descricao: 'Salário', valor: 3000, tipo: 'receita', criadoEm: '2026-02-05T12:00:00.000Z' },
+    { descricao: 'Mercado', valor: 200, tipo: 'despesa', criadoEm: '2026-02-10T12:00:00.000Z' },
+    { descricao: 'Apagado', valor: 999, tipo: 'despesa', excluido: true, criadoEm: '2026-02-11T12:00:00.000Z' },
+    { descricao: 'Sem data', valor: 50, tipo: 'despesa', criadoEm: null }
+  ], ['2026-02'])['2026-02'];
+  igual(r.receitas, 3000);
+  igual(r.despesas, 200);
+  igual(r.saldo, 2800);
+  igual(r.quantidade, 2);
+});
+
+teste('gerarRelatorio compara com o mês anterior e ordena categorias', () => {
+  const r = contexto.gerarRelatorio([
+    { descricao: 'Salário', valor: 3000, tipo: 'receita', categoria: 'salario', criadoEm: '2026-02-05T12:00:00.000Z' },
+    { descricao: 'Mercado', valor: 200, tipo: 'despesa', categoria: 'alimentacao', criadoEm: '2026-02-10T12:00:00.000Z' },
+    { descricao: 'Uber', valor: 50, tipo: 'despesa', categoria: 'transporte', criadoEm: '2026-02-11T12:00:00.000Z' },
+    { descricao: 'Mercado', valor: 100, tipo: 'despesa', categoria: 'alimentacao', criadoEm: '2026-01-10T12:00:00.000Z' }
+  ], '2026-02');
+  igual(r.mesAnterior, '2026-01');
+  igual(r.atual.saldo, 2750);
+  igual(r.diferencaDespesasPct, 150);
+  igual(r.diferencaReceitasPct, null);
+  igual(r.topCategorias[0].categoria, 'alimentacao');
+  igual(r.topCategorias[0].valor, 200);
+});
+
+teste('gerarCsv escapa ponto e vírgula e usa vírgula decimal', () => {
+  const csv = contexto.gerarCsv([
+    { descricao: 'Mercado; centro', valor: 1234.5, tipo: 'despesa', categoria: 'alimentacao', criadoEm: '2026-02-10T12:00:00.000Z' },
+    { descricao: 'Salário', valor: 3000, tipo: 'receita', categoria: 'salario', criadoEm: '2026-02-05T12:00:00.000Z' }
+  ]);
+  const linhas = csv.split('\r\n');
+  igual(linhas[0], 'Data;Descrição;Tipo;Categoria;Valor (R$)');
+  igual(linhas[1], '05/02/2026;Salário;Receita;Salário;3000,00');
+  igual(linhas[2], '10/02/2026;"Mercado; centro";Despesa;Alimentação;1234,50');
+});
+
 // ---------- resumo ----------
 if (falhas > 0) {
   console.error(`\n${falhas} de ${total} testes falharam.`);

@@ -6,6 +6,7 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 
 - 💸 **Gastos e receitas** com categorias, edição, filtros, saldo e data/hora
 - 📊 **Gráfico por categoria** (barras em CSS puro)
+- 📈 **Relatórios mensais** com comparação ao mês anterior, gráfico de 6 meses e exportação CSV
 - 📈 **Regras de orçamento** (50-30-20, 70-20-10, entre outras)
 - 🧮 **Simulador de investimentos** (juros compostos, IR regressivo)
 - 📚 Curadoria de livros de educação financeira
