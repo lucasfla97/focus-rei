@@ -4,7 +4,7 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 
 ## ✨ Funcionalidades
 
-- 💸 **Controle de gastos** com categorias, data/hora e total em tempo real
+- 💸 **Gastos e receitas** com categorias, edição, filtros, saldo e data/hora
 - 📊 **Gráfico por categoria** (barras em CSS puro)
 - 📈 **Regras de orçamento** (50-30-20, 70-20-10, entre outras)
 - 🧮 **Simulador de investimentos** (juros compostos, IR regressivo)
@@ -12,7 +12,7 @@ Planejador financeiro pessoal, leve e **offline-first** (funciona sem internet),
 - 🎯 **Metas financeiras** com aportes e barra de progresso
 - 📅 **Contas a pagar** com agendamento mensal e registro automático do gasto
 - 🎨 **Temas** claro, escuro e oceano
-- ☁️ **Conta e nuvem** (Supabase) com backup e sincronização entre dispositivos
+- ☁️ **Conta e nuvem** (Supabase) com backup e sincronização de gastos, metas e contas entre dispositivos
 - 💾 **Backup e restauração** em JSON (exportar, importar, limpar dados)
 - 👑 Modo Premium (códigos de ativação)
 

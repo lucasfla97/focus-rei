@@ -196,9 +196,13 @@ teste('validarBackup aceita backup completo', () => {
     focusrei_codigos_usados: JSON.stringify(['FOCUS-8X2K']),
     focusrei_metas: JSON.stringify([{ id: 'm1', nome: 'Viagem', valor: 5000, investido: 1000 }]),
     focusrei_contas: JSON.stringify([{ id: 'c1', descricao: 'Luz', valor: 80, data: '2024-01-05' }]),
+    focusrei_preferencias: JSON.stringify({ orcamento: { regra: '70-20-10', renda: '5000' }, simulador: { tipo: 'cdb100', inicial: '1000' } }),
     focusrei_tema: 'ocean'
   });
   igual(r.gastos.length, 1);
+  igual(r.gastos[0].tipo, 'despesa');
+  igual(r.preferencias.orcamento.regra, '70-20-10');
+  igual(r.preferencias.orcamento.renda, '5000');
   igual(r.premium, true);
   igual(r.ultima, '2024-01-01T00:00:00.000Z');
   igual(r.codigos, ['FOCUS-8X2K']);
@@ -215,6 +219,7 @@ teste('validarBackup compatível com backup antigo (v1.2)', () => {
   igual(r.codigos, null);
   igual(r.metas, null);
   igual(r.contas, null);
+  igual(r.preferencias, null);
   igual(r.tema, null);
 });
 
@@ -302,6 +307,70 @@ teste('fundirRegistros trata timestamp ausente como antiguidade', () => {
     [{ id: 'a', valor: 2, atualizadoEm: '2024-01-01T00:00:00.000Z' }]
   );
   igual(r[0].valor, 2);
+});
+
+teste('normalizarGastos preserva receita válida e corrige tipo inválido', () => {
+  const r = contexto.normalizarGastos([
+    { descricao: 'Salário', valor: 3000, tipo: 'receita', categoria: 'salario' },
+    { descricao: 'Pix', valor: 50, tipo: 'transferencia', categoria: 'salario' }
+  ]);
+  igual(r[0].tipo, 'receita');
+  igual(r[0].categoria, 'salario');
+  igual(r[1].tipo, 'despesa');
+  igual(r[1].categoria, 'outros');
+});
+
+teste('infoCategoria resolve por tipo', () => {
+  igual(contexto.infoCategoria('receita', 'salario').nome, 'Salário');
+  igual(contexto.infoCategoria('despesa', 'alimentacao').nome, 'Alimentação');
+  igual(contexto.infoCategoria('receita', 'inexistente').nome, 'Outros');
+});
+
+teste('normalizarContas preserva tombstone e timestamps', () => {
+  const r = contexto.normalizarContas([{
+    id: 'c1', descricao: 'Luz', valor: 80, data: '2024-01-05', excluido: true,
+    criadoEm: '2024-01-01T00:00:00.000Z', atualizadoEm: '2024-01-02T00:00:00.000Z'
+  }])[0];
+  igual(r.excluido, true);
+  igual(r.criadoEm, '2024-01-01T00:00:00.000Z');
+  igual(r.atualizadoEm, '2024-01-02T00:00:00.000Z');
+});
+
+teste('ocorrenciasDeContas ignora contas excluídas', () => {
+  const lista = [
+    { id: 'c1', descricao: 'Internet', valor: 100, categoria: 'outros', data: '2024-03-10', repeticao: 'mensal', excluido: true }
+  ];
+  igual(contexto.ocorrenciasDeContas(lista, '2024-04').length, 0);
+});
+
+teste('normalizarPreferencias aplica padrões e preserva valores', () => {
+  const r = contexto.normalizarPreferencias({
+    orcamento: { regra: '50-50', renda: '5.000,50' },
+    simulador: { tipo: 'poupanca', inicial: '1000', taxa: '6' }
+  });
+  igual(r.orcamento.regra, '50-50');
+  igual(r.orcamento.renda, '5.000,50');
+  igual(r.simulador.tipo, 'poupanca');
+  igual(r.simulador.mensal, '');
+  igual(contexto.normalizarPreferencias({ orcamento: { regra: 'invalida' } }).orcamento.regra, '50-30-20');
+  igual(contexto.normalizarPreferencias(null), null);
+});
+
+teste('adaptador de sync de contas mapeia local e remoto', () => {
+  const expressão = `
+    (() => {
+      const ad = SINCRONIZAVEIS.find(a => a.tabela === 'contas');
+      const local = { id: 'c1', descricao: 'Luz', valor: 80, categoria: 'moradia', data: '2024-01-05', repeticao: 'mensal', criadoEm: '2024-01-01T00:00:00.000Z', atualizadoEm: '2024-01-02T00:00:00.000Z', excluido: false };
+      const remoto = ad.paraRemoto(local, 'user-1');
+      const volta = ad.paraLocal({ ...remoto, valor: '80' });
+      return { remoto, volta };
+    })()`;
+  const r = vm.runInContext(expressão, contexto);
+  igual(r.remoto.user_id, 'user-1');
+  igual(r.remoto.data, '2024-01-05');
+  igual(r.remoto.repeticao, 'mensal');
+  igual(r.volta.valor, 80);
+  igual(r.volta.excluido, false);
 });
 
 // ---------- resumo ----------

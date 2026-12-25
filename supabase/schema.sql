@@ -18,22 +18,32 @@ create table if not exists public.perfis (
 -- 2) Gastos
 -- -------------------------------------------------------------
 create table if not exists public.gastos (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
   descricao text not null check (char_length(descricao) between 1 and 200),
   valor numeric(12,2) not null check (valor > 0),
+  tipo text not null default 'despesa' check (tipo in ('despesa', 'receita')),
   categoria text not null default 'outros',
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
-  excluido boolean not null default false
+  excluido boolean not null default false,
+  conta_ref text
 );
 create index if not exists gastos_user_updated on public.gastos (user_id, atualizado_em);
+
+-- Migração para bancos criados nas versões anteriores:
+alter table public.gastos alter column id drop default;
+alter table public.gastos alter column id type text;
+alter table public.gastos add column if not exists tipo text not null default 'despesa';
+alter table public.gastos drop constraint if exists gastos_tipo_check;
+alter table public.gastos add constraint gastos_tipo_check check (tipo in ('despesa', 'receita'));
+alter table public.gastos add column if not exists conta_ref text;
 
 -- -------------------------------------------------------------
 -- 3) Metas
 -- -------------------------------------------------------------
 create table if not exists public.metas (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
   nome text not null check (char_length(nome) between 1 and 60),
   valor numeric(12,2) not null check (valor > 0),
@@ -43,6 +53,25 @@ create table if not exists public.metas (
   excluido boolean not null default false
 );
 create index if not exists metas_user_updated on public.metas (user_id, atualizado_em);
+alter table public.metas alter column id drop default;
+alter table public.metas alter column id type text;
+
+-- -------------------------------------------------------------
+-- 3b) Contas a pagar (v1.6: sincronização registro a registro)
+-- -------------------------------------------------------------
+create table if not exists public.contas (
+  id text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  descricao text not null check (char_length(descricao) between 1 and 80),
+  valor numeric(12,2) not null check (valor > 0),
+  categoria text not null default 'outros',
+  data date not null,
+  repeticao text not null default 'unica' check (repeticao in ('unica', 'mensal')),
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  excluido boolean not null default false
+);
+create index if not exists contas_user_updated on public.contas (user_id, atualizado_em);
 
 -- -------------------------------------------------------------
 -- 4) Configurações (tema etc.)
@@ -86,6 +115,7 @@ alter table public.metas enable row level security;
 alter table public.configuracoes enable row level security;
 alter table public.assinaturas enable row level security;
 alter table public.backups enable row level security;
+alter table public.contas enable row level security;
 
 -- Perfis
 drop policy if exists "perfis: dono lê" on public.perfis;
@@ -156,13 +186,27 @@ drop policy if exists "backups: dono apaga" on public.backups;
 create policy "backups: dono apaga" on public.backups
   for delete using (auth.uid() = user_id);
 
+-- Contas
+drop policy if exists "contas: dono lê" on public.contas;
+create policy "contas: dono lê" on public.contas
+  for select using (auth.uid() = user_id);
+drop policy if exists "contas: dono insere" on public.contas;
+create policy "contas: dono insere" on public.contas
+  for insert with check (auth.uid() = user_id);
+drop policy if exists "contas: dono altera" on public.contas;
+create policy "contas: dono altera" on public.contas
+  for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "contas: dono apaga" on public.contas;
+create policy "contas: dono apaga" on public.contas
+  for delete using (auth.uid() = user_id);
+
 -- -------------------------------------------------------------
 -- 8) Permissões (grants) para usuários LOGADOS
 -- RLS continua sendo a barreira: grant não abre acesso sozinho.
 -- O papel anon não recebe acesso às tabelas.
 -- -------------------------------------------------------------
 grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.perfis, public.gastos, public.metas, public.configuracoes, public.backups to authenticated;
+grant select, insert, update, delete on public.perfis, public.gastos, public.metas, public.configuracoes, public.backups, public.contas to authenticated;
 grant select on public.assinaturas to authenticated;
 
 -- -------------------------------------------------------------
@@ -194,4 +238,8 @@ create trigger assinaturas_touch before update on public.assinaturas
 
 drop trigger if exists backups_touch on public.backups;
 create trigger backups_touch before update on public.backups
+  for each row execute function public.tocar_atualizado_em();
+
+drop trigger if exists contas_touch on public.contas;
+create trigger contas_touch before update on public.contas
   for each row execute function public.tocar_atualizado_em();

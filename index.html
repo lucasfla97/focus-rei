@@ -395,10 +395,15 @@
   <!-- ABA GASTOS -->
   <div id="tab-gastos" class="tab-content">
     <div class="card">
-      <h2>💸 Controle de Gastos</h2>
+      <h2>💸 Gastos e Receitas</h2>
+      <input type="hidden" id="editGastoId">
+      <select id="tipoMovimento" aria-label="Tipo da movimentação">
+        <option value="despesa">🔴 Despesa</option>
+        <option value="receita">🟢 Receita</option>
+      </select>
       <input type="text" id="descricaoGasto" placeholder="Descrição (ex: Almoço)" maxlength="200" aria-label="Descrição do gasto">
-      <input type="text" id="valorGasto" inputmode="decimal" placeholder="Valor (ex: 25,50)" aria-label="Valor do gasto em reais">
-      <select id="categoriaGasto" aria-label="Categoria do gasto">
+      <input type="text" id="valorGasto" inputmode="decimal" placeholder="Valor (ex: 25,50)" aria-label="Valor em reais">
+      <select id="categoriaGasto" aria-label="Categoria da movimentação">
         <option value="alimentacao">🍔 Alimentação</option>
         <option value="transporte">🚗 Transporte</option>
         <option value="moradia">🏠 Moradia</option>
@@ -407,10 +412,36 @@
         <option value="outros">📦 Outros</option>
       </select>
       <button id="addGastoBtn">Adicionar Gasto</button>
+      <button id="cancelarEdicaoGastoBtn" class="danger" style="display:none;">Cancelar edição</button>
       <div id="listaGastos" style="margin-top:16px; max-height:200px; overflow-y:auto; font-size:0.9rem;"></div>
-      <div style="display:flex; justify-content:space-between; margin-top:12px; font-weight:600;">
-        <span>Total:</span>
-        <strong id="totalGastos" aria-live="polite">R$ 0,00</strong>
+      <div style="margin-top:12px; font-weight:600; display:grid; gap:4px;">
+        <div style="display:flex; justify-content:space-between;"><span>Despesas:</span><strong id="totalGastos" aria-live="polite">R$ 0,00</strong></div>
+        <div style="display:flex; justify-content:space-between; color:#34d399;"><span>Receitas:</span><strong id="totalReceitas">R$ 0,00</strong></div>
+        <div style="display:flex; justify-content:space-between;"><span>Saldo:</span><strong id="saldoGastos">R$ 0,00</strong></div>
+      </div>
+      <div style="margin-top:16px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.08);">
+        <label for="buscaGasto">Filtrar movimentações</label>
+        <input type="text" id="buscaGasto" placeholder="🔎 Buscar descrição" aria-label="Buscar movimentações">
+        <select id="filtroTipoGasto" aria-label="Filtrar por tipo">
+          <option value="">Todos os tipos</option>
+          <option value="despesa">🔴 Despesas</option>
+          <option value="receita">🟢 Receitas</option>
+        </select>
+        <select id="filtroCategoriaGasto" aria-label="Filtrar por categoria">
+          <option value="">Todas as categorias</option>
+          <option value="alimentacao">🍔 Alimentação</option>
+          <option value="transporte">🚗 Transporte</option>
+          <option value="moradia">🏠 Moradia</option>
+          <option value="lazer">🎉 Lazer</option>
+          <option value="saude">💊 Saúde</option>
+          <option value="salario">💼 Salário</option>
+          <option value="extra">🧩 Trabalho extra</option>
+          <option value="venda">🛍️ Venda</option>
+          <option value="rendimento">📈 Rendimento</option>
+          <option value="outros">📦 Outros</option>
+        </select>
+        <input type="month" id="filtroMesGasto" aria-label="Filtrar por mês">
+        <button id="limparFiltrosBtn" style="background:rgba(255,255,255,0.1); color:#e2e8f0;">Limpar filtros</button>
       </div>
       <div id="graficoCategorias" style="margin-top:16px;"></div>
     </div>
@@ -452,7 +483,9 @@
         <option value="unica">Uma vez</option>
         <option value="mensal">Todo mês</option>
       </select>
+      <input type="hidden" id="contaEditId">
       <button id="addContaBtn">Agendar Conta</button>
+      <button id="cancelarEdicaoContaBtn" class="danger" style="display:none;">Cancelar edição</button>
     </div>
     <div class="card">
       <h2>🗓 Vencimentos do mês</h2>
@@ -505,6 +538,7 @@
       <input type="text" id="metaNome" placeholder="Nome da meta (ex: Reserva de emergência)" maxlength="60" aria-label="Nome da meta">
       <input type="text" id="metaValor" inputmode="decimal" placeholder="Valor alvo (R$)" aria-label="Valor alvo da meta">
       <button id="addMetaBtn" class="premium">+ Criar Meta</button>
+      <button id="cancelarEdicaoMetaBtn" class="danger" style="display:none;">Cancelar edição</button>
     </div>
   </div>
 
@@ -600,6 +634,7 @@
         <strong>Status atual:</strong><br>
         • Gastos salvos: <span id="infoQtdGastos">0</span><br>
         • Metas criadas: <span id="infoQtdMetas">0</span><br>
+        • Contas agendadas: <span id="infoQtdContas">0</span><br>
         • Premium: <span id="infoPremium">Não</span><br>
         • Última atualização: <span id="infoUltimaAtualizacao">—</span>
       </div>
@@ -642,6 +677,24 @@
     saude:       { nome: 'Saúde',       emoji: '💊', cor: '#34d399' },
     outros:      { nome: 'Outros',      emoji: '📦', cor: '#94a3b8' }
   };
+  const CATEGORIAS_RECEITA = {
+    salario:     { nome: 'Salário',         emoji: '💼', cor: '#34d399' },
+    extra:       { nome: 'Trabalho extra',  emoji: '🧩', cor: '#38bdf8' },
+    venda:       { nome: 'Venda',           emoji: '🛍️', cor: '#f0c45a' },
+    reembolso:   { nome: 'Reembolso',       emoji: '↩️', cor: '#a78bfa' },
+    presente:    { nome: 'Presente',        emoji: '🎁', cor: '#f472b6' },
+    rendimento:  { nome: 'Rendimento',      emoji: '📈', cor: '#34d399' },
+    outros:      { nome: 'Outros',          emoji: '📦', cor: '#94a3b8' }
+  };
+
+  function infoCategoria(tipo, chave) {
+    if (tipo === 'receita') return CATEGORIAS_RECEITA[chave] || CATEGORIAS_RECEITA.outros;
+    return CATEGORIAS[chave] || CATEGORIAS.outros;
+  }
+
+  function categoriaValida(tipo, chave) {
+    return tipo === 'receita' ? Boolean(CATEGORIAS_RECEITA[chave]) : Boolean(CATEGORIAS[chave]);
+  }
   function formatarMoeda(valor) {
     return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
@@ -693,16 +746,20 @@
     return lista
       .filter(g => g && typeof g.descricao === 'string' && g.descricao.trim()
         && Number.isFinite(Number(g.valor)) && Number(g.valor) > 0)
-      .map(g => ({
-        id: typeof g.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(g.id) ? g.id : gerarId(),
-        descricao: g.descricao.trim().slice(0, 200),
-        valor: Number(g.valor),
-        categoria: CATEGORIAS[g.categoria] ? g.categoria : 'outros', // backups antigos viram "Outros"
-        criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null,
-        atualizadoEm: typeof g.atualizadoEm === 'string' && !isNaN(Date.parse(g.atualizadoEm)) ? g.atualizadoEm : null,
-        excluido: g.excluido === true,
-        contaRef: typeof g.contaRef === 'string' && /^[a-zA-Z0-9_-]{1,100}:\d{4}-\d{2}-\d{2}$/.test(g.contaRef) ? g.contaRef : null
-      }));
+      .map(g => {
+        const tipo = g.tipo === 'receita' ? 'receita' : 'despesa'; // registros antigos eram só despesas
+        return {
+          id: typeof g.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(g.id) ? g.id : gerarId(),
+          descricao: g.descricao.trim().slice(0, 200),
+          valor: Number(g.valor),
+          tipo,
+          categoria: categoriaValida(tipo, g.categoria) ? g.categoria : 'outros',
+          criadoEm: typeof g.criadoEm === 'string' && !isNaN(Date.parse(g.criadoEm)) ? g.criadoEm : null,
+          atualizadoEm: typeof g.atualizadoEm === 'string' && !isNaN(Date.parse(g.atualizadoEm)) ? g.atualizadoEm : null,
+          excluido: g.excluido === true,
+          contaRef: typeof g.contaRef === 'string' && /^[a-zA-Z0-9_-]{1,100}:\d{4}-\d{2}-\d{2}$/.test(g.contaRef) ? g.contaRef : null
+        };
+      });
   }
 
   function codigosUsados() {
@@ -848,13 +905,14 @@
   // ============ BACKUP ============
   function montarBackup() {
     return {
-      versao: '1.5.0',
+      versao: '1.6.0',
       data: new Date().toISOString(),
       focusrei_premium: localStorage.getItem('focusrei_premium') || 'false',
       focusrei_gastos: localStorage.getItem('focusrei_gastos') || '[]',
       focusrei_codigos_usados: localStorage.getItem('focusrei_codigos_usados') || '[]',
       focusrei_metas: localStorage.getItem('focusrei_metas') || '[]',
       focusrei_contas: localStorage.getItem('focusrei_contas') || '[]',
+      focusrei_preferencias: localStorage.getItem(PREFS_KEY) || '{}',
       focusrei_tema: localStorage.getItem('focusrei_tema') || 'dark',
       ultimaAtualizacao: localStorage.getItem('focusrei_ultima_atualizacao') || null
     };
@@ -930,6 +988,17 @@
       } catch { contasBackup = null; }
     }
 
+    // v1.6+: preferências de orçamento/simulador.
+    let preferencias = null;
+    if (backup.focusrei_preferencias !== undefined) {
+      try {
+        const brutoPrefs = typeof backup.focusrei_preferencias === 'string'
+          ? JSON.parse(backup.focusrei_preferencias)
+          : backup.focusrei_preferencias;
+        preferencias = normalizarPreferencias(brutoPrefs);
+      } catch { preferencias = null; }
+    }
+
     return {
       gastos: normalizarGastos(gastosDoBackup || []),
       premium: backup.focusrei_premium === 'true' || backup.focusrei_premium === true,
@@ -939,6 +1008,7 @@
       codigos,
       metas,
       contas: contasBackup,
+      preferencias,
       tema: TEMAS.includes(backup.focusrei_tema) ? backup.focusrei_tema : null
     };
   }
@@ -956,6 +1026,10 @@
     if (dados.contas) {
       contas = dados.contas;
       localStorage.setItem('focusrei_contas', JSON.stringify(contas));
+    }
+    if (dados.preferencias) {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(dados.preferencias));
+      aplicarPreferencias(dados.preferencias);
     }
     if (dados.tema) aplicarTema(dados.tema);
 
@@ -1010,25 +1084,37 @@
     localStorage.removeItem('focusrei_ultima_atualizacao');
     localStorage.removeItem('focusrei_metas');
     localStorage.removeItem('focusrei_tema');
+    localStorage.removeItem('focusrei_contas');
+    localStorage.removeItem(PREFS_KEY);
     // Mantém 'focusrei_codigos_usados': um código pago não pode ser reutilizado
     // só porque os dados locais foram apagados.
 
     gastos = [];
     metas = [];
+    contas = [];
     isPremium = false;
     aplicarTema('dark', false);
+    limparFormularioGasto();
+    limparFormularioMeta();
+    limparFormularioConta();
+    document.getElementById('buscaGasto').value = '';
+    document.getElementById('filtroTipoGasto').value = '';
+    document.getElementById('filtroCategoriaGasto').value = '';
+    document.getElementById('filtroMesGasto').value = '';
 
     atualizarStatus();
     atualizarListaGastos(false);
     atualizarInfoAjustes();
     renderizarMetas();
+    renderizarContas();
     
     alert('🧹 Todos os dados foram apagados.');
   }
 
   function atualizarInfoAjustes() {
-    document.getElementById('infoQtdGastos').textContent = gastos.length;
-    document.getElementById('infoQtdMetas').textContent = metas.length;
+    document.getElementById('infoQtdGastos').textContent = gastos.filter(g => !g.excluido).length;
+    document.getElementById('infoQtdMetas').textContent = metas.filter(m => !m.excluido).length;
+    document.getElementById('infoQtdContas').textContent = contas.filter(c => !c.excluido).length;
     document.getElementById('infoPremium').textContent = (isPremium || premiumNuvem) ? 'Sim 👑' : 'Não';
     const ultima = localStorage.getItem('focusrei_ultima_atualizacao');
     document.getElementById('infoUltimaAtualizacao').textContent = ultima 
@@ -1078,6 +1164,7 @@
     }
     document.getElementById('totalGeral').textContent = (totalBruto-imposto).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
     document.getElementById('premiumTeaser').style.display = 'block';
+    salvarPreferencias();
   }
 
   // ============ GASTOS ============
@@ -1085,11 +1172,46 @@
     localStorage.setItem('focusrei_ultima_atualizacao', new Date().toISOString());
   }
 
-  // Gráfico de barras por categoria, em CSS puro (sem dependências).
+  function preencherCategoriasMovimento(tipo = 'despesa', selecionada) {
+    const select = document.getElementById('categoriaGasto');
+    select.innerHTML = '';
+    const mapa = tipo === 'receita' ? CATEGORIAS_RECEITA : CATEGORIAS;
+    Object.entries(mapa).forEach(([chave, c]) => {
+      const opt = document.createElement('option');
+      opt.value = chave;
+      opt.textContent = c.emoji + ' ' + c.nome;
+      select.appendChild(opt);
+    });
+    if (selecionada && mapa[selecionada]) select.value = selecionada;
+  }
+
+  function limparFormularioGasto() {
+    document.getElementById('editGastoId').value = '';
+    document.getElementById('descricaoGasto').value = '';
+    document.getElementById('valorGasto').value = '';
+    document.getElementById('tipoMovimento').value = 'despesa';
+    preencherCategoriasMovimento('despesa');
+    document.getElementById('addGastoBtn').textContent = 'Adicionar Gasto';
+    document.getElementById('cancelarEdicaoGastoBtn').style.display = 'none';
+  }
+
+  function editarGasto(g) {
+    const tipo = g.tipo === 'receita' ? 'receita' : 'despesa';
+    document.getElementById('editGastoId').value = g.id;
+    document.getElementById('tipoMovimento').value = tipo;
+    preencherCategoriasMovimento(tipo, g.categoria);
+    document.getElementById('descricaoGasto').value = g.descricao;
+    document.getElementById('valorGasto').value = String(g.valor);
+    document.getElementById('addGastoBtn').textContent = 'Salvar Alteração';
+    document.getElementById('cancelarEdicaoGastoBtn').style.display = 'block';
+    document.getElementById('descricaoGasto').focus();
+  }
+
+  // Gráfico de barras por categoria (somente despesas), em CSS puro e sem dependências.
   function renderizarGraficoGastos() {
     const container = document.getElementById('graficoCategorias');
     container.innerHTML = '';
-    const ativos = gastos.filter(g => !g.excluido);
+    const ativos = gastos.filter(g => !g.excluido && g.tipo !== 'receita');
     if (ativos.length === 0) return;
 
     const totaisPorCategoria = {};
@@ -1134,25 +1256,45 @@
   function atualizarListaGastos(salvar = true) {
     const lista = document.getElementById('listaGastos');
     lista.innerHTML = '';
-    const visiveis = gastos.filter(g => !g.excluido);
-    let total = 0;
 
-    if (visiveis.length === 0) {
+    const busca = (document.getElementById('buscaGasto').value || '').trim().toLowerCase();
+    const tipoFiltro = document.getElementById('filtroTipoGasto').value || '';
+    const categoriaFiltro = document.getElementById('filtroCategoriaGasto').value || '';
+    const mesFiltro = document.getElementById('filtroMesGasto').value || '';
+
+    const visiveis = gastos.filter(g => !g.excluido);
+    const filtrados = visiveis.filter(g => {
+      if (tipoFiltro && g.tipo !== tipoFiltro) return false;
+      if (categoriaFiltro && g.categoria !== categoriaFiltro) return false;
+      if (mesFiltro && (!g.criadoEm || g.criadoEm.slice(0, 7) !== mesFiltro)) return false;
+      if (busca && !g.descricao.toLowerCase().includes(busca)) return false;
+      return true;
+    });
+
+    let totalDespesas = 0;
+    let totalReceitas = 0;
+
+    if (filtrados.length === 0) {
       const vazio = document.createElement('p');
       vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:12px 0;';
-      vazio.textContent = 'Nenhum gasto registrado ainda.';
+      vazio.textContent = visiveis.length
+        ? 'Nenhum lançamento encontrado para os filtros.'
+        : 'Nenhum lançamento registrado ainda.';
       lista.appendChild(vazio);
     }
 
-    visiveis.forEach(g => {
-      total += g.valor;
+    filtrados.forEach(g => {
+      const ehReceita = g.tipo === 'receita';
+      if (ehReceita) totalReceitas += g.valor;
+      else totalDespesas += g.valor;
+
       const linha = document.createElement('div');
       linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
 
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
       const descricao = document.createElement('span');
-      const categoria = CATEGORIAS[g.categoria] || CATEGORIAS.outros;
+      const categoria = infoCategoria(g.tipo, g.categoria);
       descricao.textContent = `${categoria.emoji} ${g.descricao}`; // textContent nunca interpreta HTML do usuário (anti-XSS)
       info.appendChild(descricao);
       if (g.criadoEm) {
@@ -1163,22 +1305,38 @@
       }
 
       const valor = document.createElement('span');
-      valor.textContent = formatarMoeda(g.valor);
+      valor.textContent = (ehReceita ? '+ ' : '− ') + formatarMoeda(g.valor);
+      valor.style.color = ehReceita ? '#34d399' : '#fb7185';
+      valor.style.fontWeight = '700';
+
+      const editar = document.createElement('button');
+      editar.textContent = '✏️';
+      editar.setAttribute('aria-label', 'Editar lançamento: ' + g.descricao);
+      editar.style.cssText = 'width:auto;padding:4px 8px;margin:0;background:rgba(56,189,248,0.15);color:#38bdf8;font-size:0.8rem;';
+      editar.addEventListener('click', () => editarGasto(g));
 
       const remover = document.createElement('button');
       remover.textContent = '✕';
-      remover.setAttribute('aria-label', 'Remover gasto: ' + g.descricao);
+      remover.setAttribute('aria-label', 'Remover lançamento: ' + g.descricao);
       remover.style.cssText = 'width:auto;padding:4px 10px;margin:0;background:rgba(255,107,107,0.15);color:#ff6b6b;font-size:0.8rem;';
       remover.addEventListener('click', () => {
         g.excluido = true; // tombstone: a exclusão precisa ser sincronizada, não apenas apagada
         g.atualizadoEm = new Date().toISOString();
+        if (document.getElementById('editGastoId').value === g.id) limparFormularioGasto();
         atualizarListaGastos();
       });
 
-      linha.append(info, valor, remover);
+      linha.append(info, valor, editar, remover);
       lista.appendChild(linha);
     });
-    document.getElementById('totalGastos').textContent = formatarMoeda(total);
+
+    const saldo = totalReceitas - totalDespesas;
+    document.getElementById('totalGastos').textContent = formatarMoeda(totalDespesas);
+    document.getElementById('totalReceitas').textContent = formatarMoeda(totalReceitas);
+    const saldoEl = document.getElementById('saldoGastos');
+    saldoEl.textContent = formatarMoeda(saldo);
+    saldoEl.style.color = saldo >= 0 ? '#34d399' : '#fb7185';
+
     renderizarGraficoGastos();
     if (salvar) {
       localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
@@ -1187,21 +1345,57 @@
     }
   }
 
+  document.getElementById('tipoMovimento').addEventListener('change', e => {
+    preencherCategoriasMovimento(e.target.value);
+  });
+
   document.getElementById('addGastoBtn').addEventListener('click', () => {
     const desc = document.getElementById('descricaoGasto').value.trim();
     const valor = parseValorMonetario(document.getElementById('valorGasto').value);
+    const tipo = document.getElementById('tipoMovimento').value === 'receita' ? 'receita' : 'despesa';
     if (!desc || isNaN(valor) || valor <= 0) return alert('Preencha corretamente. O valor aceita vírgula (ex: 25,50).');
-    gastos.push({
-      id: gerarId(),
-      descricao: desc.slice(0, 200),
-      valor,
-      categoria: document.getElementById('categoriaGasto').value,
-      criadoEm: new Date().toISOString(),
-      atualizadoEm: new Date().toISOString()
-    });
-    document.getElementById('descricaoGasto').value = '';
-    document.getElementById('valorGasto').value = '';
+
+    const editId = document.getElementById('editGastoId').value;
+    const existente = editId ? gastos.find(g => g.id === editId && !g.excluido) : null;
+    if (editId && !existente) return alert('Lançamento não encontrado para edição.');
+
+    if (existente) {
+      existente.descricao = desc.slice(0, 200);
+      existente.valor = valor;
+      existente.tipo = tipo;
+      existente.categoria = categoriaValida(tipo, document.getElementById('categoriaGasto').value)
+        ? document.getElementById('categoriaGasto').value
+        : 'outros';
+      existente.atualizadoEm = new Date().toISOString();
+    } else {
+      gastos.push({
+        id: gerarId(),
+        descricao: desc.slice(0, 200),
+        valor,
+        tipo,
+        categoria: categoriaValida(tipo, document.getElementById('categoriaGasto').value)
+          ? document.getElementById('categoriaGasto').value
+          : 'outros',
+        criadoEm: new Date().toISOString(),
+        atualizadoEm: new Date().toISOString()
+      });
+    }
+    limparFormularioGasto();
     atualizarListaGastos();
+  });
+
+  document.getElementById('cancelarEdicaoGastoBtn').addEventListener('click', limparFormularioGasto);
+
+  document.getElementById('buscaGasto').addEventListener('input', () => atualizarListaGastos(false));
+  ['filtroTipoGasto', 'filtroCategoriaGasto', 'filtroMesGasto'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => atualizarListaGastos(false));
+  });
+  document.getElementById('limparFiltrosBtn').addEventListener('click', () => {
+    document.getElementById('buscaGasto').value = '';
+    document.getElementById('filtroTipoGasto').value = '';
+    document.getElementById('filtroCategoriaGasto').value = '';
+    document.getElementById('filtroMesGasto').value = '';
+    atualizarListaGastos(false);
   });
 
   // Enter em qualquer campo de gasto adiciona.
@@ -1249,6 +1443,13 @@
       const acoes = document.createElement('span');
       acoes.className = 'meta-acoes';
 
+      const editarMeta = document.createElement('button');
+      editarMeta.textContent = '✏️';
+      editarMeta.className = 'secondary';
+      editarMeta.setAttribute('aria-label', 'Editar meta: ' + meta.nome);
+      editarMeta.addEventListener('click', () => editarMetaExistente(meta));
+      acoes.appendChild(editarMeta);
+
       if (!concluida) {
         const aportar = document.createElement('button');
         aportar.textContent = '+ aportar';
@@ -1294,14 +1495,44 @@
     });
   }
 
+  let metaEditandoId = null;
+
+  function limparFormularioMeta() {
+    metaEditandoId = null;
+    document.getElementById('metaNome').value = '';
+    document.getElementById('metaValor').value = '';
+    document.getElementById('addMetaBtn').textContent = '+ Criar Meta';
+    document.getElementById('cancelarEdicaoMetaBtn').style.display = 'none';
+  }
+
+  function editarMetaExistente(meta) {
+    metaEditandoId = meta.id;
+    document.getElementById('metaNome').value = meta.nome;
+    document.getElementById('metaValor').value = String(meta.valor);
+    document.getElementById('addMetaBtn').textContent = 'Salvar Alteração';
+    document.getElementById('cancelarEdicaoMetaBtn').style.display = 'block';
+    document.getElementById('metaNome').focus();
+  }
+
+  document.getElementById('cancelarEdicaoMetaBtn').addEventListener('click', limparFormularioMeta);
+
   document.getElementById('addMetaBtn').addEventListener('click', () => {
     const nome = document.getElementById('metaNome').value.trim();
     const valor = parseValorMonetario(document.getElementById('metaValor').value);
     if (!nome || isNaN(valor) || valor <= 0) return alert('Preencha o nome e um valor alvo válido.');
-    metas.push({ id: gerarId(), nome: nome.slice(0, 60), valor, investido: 0, atualizadoEm: new Date().toISOString() });
+
+    const existente = metaEditandoId ? metas.find(m => m.id === metaEditandoId && !m.excluido) : null;
+    if (metaEditandoId && !existente) return alert('Meta não encontrada para edição.');
+
+    if (existente) {
+      existente.nome = nome.slice(0, 60);
+      existente.valor = valor;
+      existente.atualizadoEm = new Date().toISOString();
+    } else {
+      metas.push({ id: gerarId(), nome: nome.slice(0, 60), valor, investido: 0, atualizadoEm: new Date().toISOString() });
+    }
     salvarMetas();
-    document.getElementById('metaNome').value = '';
-    document.getElementById('metaValor').value = '';
+    limparFormularioMeta();
     renderizarMetas();
   });
 
@@ -1331,12 +1562,16 @@
         valor: Number(c.valor),
         categoria: CATEGORIAS[c.categoria] ? c.categoria : 'outros',
         data: c.data,
-        repeticao: c.repeticao === 'mensal' ? 'mensal' : 'unica'
+        repeticao: c.repeticao === 'mensal' ? 'mensal' : 'unica',
+        criadoEm: typeof c.criadoEm === 'string' && !isNaN(Date.parse(c.criadoEm)) ? c.criadoEm : null,
+        atualizadoEm: typeof c.atualizadoEm === 'string' && !isNaN(Date.parse(c.atualizadoEm)) ? c.atualizadoEm : null,
+        excluido: c.excluido === true
       }));
   }
 
   function salvarContas() {
     localStorage.setItem('focusrei_contas', JSON.stringify(contas));
+    agendarSync();
   }
 
   function dataHoje() {
@@ -1360,7 +1595,7 @@
   // Pura: quais contas vencem no mês informado.
   function ocorrenciasDeContas(lista, mes) {
     const ocorrencias = [];
-    lista.forEach(c => {
+    lista.filter(c => !c.excluido).forEach(c => {
       if (c.repeticao === 'unica') {
         if (c.data.slice(0, 7) === mes) ocorrencias.push({ ...c, vencimento: c.data, ref: c.id + ':' + c.data });
       } else if (mes >= c.data.slice(0, 7)) {
@@ -1378,6 +1613,7 @@
       id: gerarId(),
       descricao: ocorrencia.descricao,
       valor: ocorrencia.valor,
+      tipo: 'despesa',
       categoria: ocorrencia.categoria,
       criadoEm: new Date().toISOString(),
       atualizadoEm: new Date().toISOString(),
@@ -1402,7 +1638,7 @@
     }
 
     ocorrencias.forEach(o => {
-      const pago = gastos.some(g => g.contaRef === o.ref);
+      const pago = gastos.some(g => g.contaRef === o.ref && !g.excluido);
       const atrasada = !pago && o.vencimento < dataHoje();
 
       const linha = document.createElement('div');
@@ -1438,14 +1674,15 @@
 
     const series = document.getElementById('seriesContas');
     series.innerHTML = '';
-    if (contas.length === 0) {
+    const contasAtivas = contas.filter(c => !c.excluido);
+    if (contasAtivas.length === 0) {
       const vazio = document.createElement('p');
       vazio.style.cssText = 'color:#8b92a5; text-align:center; padding:8px 0;';
       vazio.textContent = 'Nenhum agendamento cadastrado.';
       series.appendChild(vazio);
       return;
     }
-    contas.forEach(c => {
+    contasAtivas.forEach(c => {
       const linha = document.createElement('div');
       linha.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);';
 
@@ -1458,6 +1695,13 @@
       detalhe.textContent = (c.repeticao === 'mensal' ? 'Mensal desde ' : 'Uma vez em ') + dataCurta(c.data) + ' · ' + formatarMoeda(c.valor);
       info.append(nome, detalhe);
 
+      const editar = document.createElement('button');
+      editar.textContent = '✏️';
+      editar.className = 'secondary';
+      editar.setAttribute('aria-label', 'Editar agendamento: ' + c.descricao);
+      editar.style.cssText = 'width:auto;padding:4px 8px;margin:0;';
+      editar.addEventListener('click', () => editarContaExistente(c));
+
       const remover = document.createElement('button');
       remover.textContent = '🗑️';
       remover.className = 'danger';
@@ -1465,12 +1709,14 @@
       remover.style.cssText = 'width:auto;padding:4px 10px;margin:0;';
       remover.addEventListener('click', () => {
         if (!confirm(`Remover o agendamento "${c.descricao}"? Os gastos já registrados serão mantidos.`)) return;
-        contas = contas.filter(x => x.id !== c.id);
+        c.excluido = true; // tombstone sincronizável, como gastos e metas
+        c.atualizadoEm = new Date().toISOString();
+        if (document.getElementById('contaEditId').value === c.id) limparFormularioConta();
         salvarContas();
         renderizarContas();
       });
 
-      linha.append(info, remover);
+      linha.append(info, editar, remover);
       series.appendChild(linha);
     });
   }
@@ -1485,6 +1731,30 @@
     });
   }
 
+  function limparFormularioConta() {
+    document.getElementById('contaEditId').value = '';
+    document.getElementById('contaDescricao').value = '';
+    document.getElementById('contaValor').value = '';
+    document.getElementById('contaData').value = dataHoje();
+    document.getElementById('contaRepeticao').value = 'unica';
+    document.getElementById('addContaBtn').textContent = 'Agendar Conta';
+    document.getElementById('cancelarEdicaoContaBtn').style.display = 'none';
+  }
+
+  function editarContaExistente(c) {
+    document.getElementById('contaEditId').value = c.id;
+    document.getElementById('contaDescricao').value = c.descricao;
+    document.getElementById('contaValor').value = String(c.valor);
+    document.getElementById('contaCategoria').value = c.categoria;
+    document.getElementById('contaData').value = c.data;
+    document.getElementById('contaRepeticao').value = c.repeticao;
+    document.getElementById('addContaBtn').textContent = 'Salvar Alteração';
+    document.getElementById('cancelarEdicaoContaBtn').style.display = 'block';
+    document.getElementById('contaDescricao').focus();
+  }
+
+  document.getElementById('cancelarEdicaoContaBtn').addEventListener('click', limparFormularioConta);
+
   document.getElementById('addContaBtn').addEventListener('click', () => {
     const descricao = document.getElementById('contaDescricao').value.trim();
     const valor = parseValorMonetario(document.getElementById('contaValor').value);
@@ -1494,26 +1764,114 @@
     if (!descricao || isNaN(valor) || valor <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(data)) {
       return alert('Preencha descrição, valor e data.');
     }
-    contas.push({
-      id: gerarId(),
-      descricao: descricao.slice(0, 80),
-      valor,
-      categoria: CATEGORIAS[categoria] ? categoria : 'outros',
-      data,
-      repeticao: repeticao === 'mensal' ? 'mensal' : 'unica'
-    });
+
+    const editId = document.getElementById('contaEditId').value;
+    const existente = editId ? contas.find(c => c.id === editId && !c.excluido) : null;
+    if (editId && !existente) return alert('Agendamento não encontrado para edição.');
+
+    if (existente) {
+      existente.descricao = descricao.slice(0, 80);
+      existente.valor = valor;
+      existente.categoria = CATEGORIAS[categoria] ? categoria : 'outros';
+      existente.data = data;
+      existente.repeticao = repeticao === 'mensal' ? 'mensal' : 'unica';
+      existente.atualizadoEm = new Date().toISOString();
+    } else {
+      contas.push({
+        id: gerarId(),
+        descricao: descricao.slice(0, 80),
+        valor,
+        categoria: CATEGORIAS[categoria] ? categoria : 'outros',
+        data,
+        repeticao: repeticao === 'mensal' ? 'mensal' : 'unica',
+        criadoEm: new Date().toISOString(),
+        atualizadoEm: new Date().toISOString()
+      });
+    }
     salvarContas();
-    document.getElementById('contaDescricao').value = '';
-    document.getElementById('contaValor').value = '';
+    limparFormularioConta();
     renderizarContas();
   });
 
   document.getElementById('mesContas').addEventListener('change', renderizarContas);
 
+  // ============ PREFERÊNCIAS (orçamento e simulador) ============
+  const PREFS_KEY = 'focusrei_preferencias';
+
+  function normalizarPreferencias(valor) {
+    if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return null;
+    const o = valor.orcamento && typeof valor.orcamento === 'object' ? valor.orcamento : {};
+    const s = valor.simulador && typeof valor.simulador === 'object' ? valor.simulador : {};
+    const texto = v => (typeof v === 'string' ? v.slice(0, 30) : v == null ? '' : String(v).slice(0, 30));
+    return {
+      orcamento: {
+        regra: REGRAS_ORCAMENTO[o.regra] ? o.regra : '50-30-20',
+        renda: texto(o.renda)
+      },
+      simulador: {
+        tipo: texto(s.tipo),
+        inicial: texto(s.inicial),
+        mensal: texto(s.mensal),
+        taxa: texto(s.taxa),
+        tempo: texto(s.tempo)
+      }
+    };
+  }
+
+  function lerPreferencias() {
+    try {
+      return normalizarPreferencias(JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'));
+    } catch { return null; }
+  }
+
+  function salvarPreferencias() {
+    const prefs = {
+      orcamento: {
+        regra: document.getElementById('regraSelect').value,
+        renda: document.getElementById('rendaMensal').value
+      },
+      simulador: {
+        tipo: document.getElementById('tipoInvestimento').value,
+        inicial: document.getElementById('inicial').value,
+        mensal: document.getElementById('mensal').value,
+        taxa: document.getElementById('taxa').value,
+        tempo: document.getElementById('tempo').value
+      }
+    };
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  }
+
+  function aplicarPreferencias(prefs) {
+    if (!prefs) return;
+    const o = prefs.orcamento || {};
+    const s = prefs.simulador || {};
+    if (o.regra && REGRAS_ORCAMENTO[o.regra]) document.getElementById('regraSelect').value = o.regra;
+    if (o.renda) document.getElementById('rendaMensal').value = o.renda;
+    if (s.tipo) {
+      document.getElementById('tipoInvestimento').value = s.tipo;
+      atualizarTaxa();
+    }
+    ['inicial', 'mensal', 'taxa', 'tempo'].forEach(id => {
+      if (s[id]) document.getElementById(id).value = s[id];
+    });
+    if (o.renda) calcularOrcamento();
+  }
+
+  ['regraSelect', 'rendaMensal'].forEach(id => {
+    document.getElementById(id).addEventListener('change', salvarPreferencias);
+    document.getElementById(id).addEventListener('input', salvarPreferencias);
+  });
+  ['inicial', 'mensal', 'taxa', 'tempo'].forEach(id => {
+    document.getElementById(id).addEventListener('input', salvarPreferencias);
+    document.getElementById(id).addEventListener('change', salvarPreferencias);
+  });
+  document.getElementById('tipoInvestimento').addEventListener('change', salvarPreferencias);
+
   // ============ ORÇAMENTO ============
-  document.getElementById('calcOrcamentoBtn').addEventListener('click', () => {
+  function calcularOrcamento() {
     const renda = parseValorMonetario(document.getElementById('rendaMensal').value);
     if (isNaN(renda) || renda <= 0) return alert('Renda inválida.');
+    salvarPreferencias();
     const regraNome = document.getElementById('regraSelect').value;
     const regra = REGRAS_ORCAMENTO[regraNome];
     let html = `<p style="font-weight:600;color:#38bdf8;">${regraNome}</p>`;
@@ -1521,7 +1879,9 @@
       html += `<div class="result-item"><span>${cat.charAt(0).toUpperCase()+cat.slice(1)}</span> <strong>${formatarMoeda(renda*perc)}</strong></div>`;
     }
     document.getElementById('orcamentoResultado').innerHTML = html;
-  });
+  }
+
+  document.getElementById('calcOrcamentoBtn').addEventListener('click', calcularOrcamento);
 
   // ============ CONSELHEIRO (análise local, sem IA externa) ============
   function gastosAtivos() {
@@ -1530,20 +1890,33 @@
 
   function resumoFinanceiro() {
     const ativos = gastosAtivos();
+    const despesas = ativos.filter(g => g.tipo !== 'receita');
+    const receitas = ativos.filter(g => g.tipo === 'receita');
     const porCategoria = {};
-    ativos.forEach(g => { porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + g.valor; });
+    despesas.forEach(g => { porCategoria[g.categoria] = (porCategoria[g.categoria] || 0) + g.valor; });
     const categorias = Object.entries(porCategoria).sort((a, b) => b[1] - a[1]);
-    const total = ativos.reduce((soma, g) => soma + g.valor, 0);
+    const total = despesas.reduce((soma, g) => soma + g.valor, 0);
+    const totalReceitas = receitas.reduce((soma, g) => soma + g.valor, 0);
     const mesAtual = new Date().toISOString().slice(0, 7);
-    const doMes = ativos.filter(g => g.criadoEm && g.criadoEm.slice(0, 7) === mesAtual);
+    const doMes = despesas.filter(g => g.criadoEm && g.criadoEm.slice(0, 7) === mesAtual);
+    const receitasDoMes = receitas.filter(g => g.criadoEm && g.criadoEm.slice(0, 7) === mesAtual);
     const limiteSemana = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const daSemana = ativos.filter(g => g.criadoEm && Date.parse(g.criadoEm) >= limiteSemana);
+    const daSemana = despesas.filter(g => g.criadoEm && Date.parse(g.criadoEm) >= limiteSemana);
+    const totalMes = doMes.reduce((s, g) => s + g.valor, 0);
+    const receitasMes = receitasDoMes.reduce((s, g) => s + g.valor, 0);
     return {
       ativos,
+      despesas,
+      receitas,
       total,
+      totalReceitas,
       categorias,
       doMes,
-      totalMes: doMes.reduce((s, g) => s + g.valor, 0),
+      totalMes,
+      receitasDoMes,
+      receitasMes,
+      saldoMes: receitasMes - totalMes,
+      saldo: totalReceitas - total,
       daSemana,
       totalSemana: daSemana.reduce((s, g) => s + g.valor, 0),
       metasAtivas: metas.filter(m => !m.excluido)
@@ -1562,12 +1935,22 @@
       return insights;
     }
 
-    const [catTop, valorTop] = r.categorias[0];
-    const pctTop = Math.round((valorTop / r.total) * 100);
-    insights.push({
-      titulo: 'Maior gasto: ' + nomeCategoria(catTop),
-      texto: formatarMoeda(valorTop) + ' (' + pctTop + '% do total). ' + (pctTop >= 40 ? 'Concentração alta: vale revisar essa categoria.' : 'Concentração sob controle.')
-    });
+    if (r.categorias.length > 0) {
+      const [catTop, valorTop] = r.categorias[0];
+      const pctTop = Math.round((valorTop / r.total) * 100);
+      insights.push({
+        titulo: 'Maior gasto: ' + nomeCategoria(catTop),
+        texto: formatarMoeda(valorTop) + ' (' + pctTop + '% das despesas). ' + (pctTop >= 40 ? 'Concentração alta: vale revisar essa categoria.' : 'Concentração sob controle.')
+      });
+    }
+
+    if (r.receitasMes > 0 || r.totalReceitas > 0) {
+      insights.push({
+        titulo: 'Saldo de receitas × despesas',
+        texto: 'Receitas: ' + formatarMoeda(r.totalReceitas) + ' · Despesas: ' + formatarMoeda(r.total)
+          + ' · Saldo: ' + formatarMoeda(r.saldo) + '.'
+      });
+    }
 
     insights.push({
       titulo: 'Este mês',
@@ -1626,16 +2009,18 @@
       pergunta: 'Como estão meus gastos?',
       responder: () => {
         const r = resumoFinanceiro();
-        if (!r.ativos.length) return 'Ainda não há gastos registrados. Registre alguns e eu analiso.';
+        if (!r.ativos.length) return 'Ainda não há lançamentos registrados. Registre alguns e eu analiso.';
         const top3 = r.categorias.slice(0, 3).map(([cat, v]) => nomeCategoria(cat) + ' (' + formatarMoeda(v) + ')').join(', ');
-        return 'Você tem ' + formatarMoeda(r.total) + ' em ' + r.ativos.length + ' gasto(s). Maiores categorias: ' + top3 + '.';
+        const detalhes = top3 ? ' Maiores despesas: ' + top3 + '.' : '';
+        return 'Despesas de ' + formatarMoeda(r.total) + ' em ' + r.despesas.length + ' lançamento(s) e receitas de '
+          + formatarMoeda(r.totalReceitas) + ' — saldo de ' + formatarMoeda(r.saldo) + '.' + detalhes;
       }
     },
     {
       pergunta: 'Onde posso cortar?',
       responder: () => {
         const r = resumoFinanceiro();
-        if (!r.ativos.length) return 'Sem dados ainda. Registre gastos para eu apontar onde cortar.';
+        if (!r.despesas.length) return 'Sem despesas registradas ainda. Registre gastos para eu apontar onde cortar.';
         const media = r.total / r.categorias.length;
         const acima = r.categorias.filter(([, v]) => v > media * 1.5);
         if (acima.length) {
@@ -1984,6 +2369,7 @@
         id: r.id,
         descricao: r.descricao,
         valor: Number(r.valor),
+        tipo: r.tipo === 'receita' ? 'receita' : 'despesa',
         categoria: r.categoria,
         criadoEm: r.criado_em,
         atualizadoEm: r.atualizado_em,
@@ -1995,6 +2381,7 @@
         user_id: userId,
         descricao: l.descricao,
         valor: l.valor,
+        tipo: l.tipo === 'receita' ? 'receita' : 'despesa',
         categoria: l.categoria,
         criado_em: l.criadoEm || new Date().toISOString(),
         atualizado_em: l.atualizadoEm || new Date().toISOString(),
@@ -2023,6 +2410,34 @@
         atualizado_em: l.atualizadoEm || new Date().toISOString(),
         excluido: l.excluido === true
       })
+    },
+    {
+      tabela: 'contas',
+      ler: () => contas,
+      gravar: lista => { contas = lista; },
+      paraLocal: r => ({
+        id: r.id,
+        descricao: r.descricao,
+        valor: Number(r.valor),
+        categoria: r.categoria,
+        data: r.data,
+        repeticao: r.repeticao === 'mensal' ? 'mensal' : 'unica',
+        criadoEm: r.criado_em,
+        atualizadoEm: r.atualizado_em,
+        excluido: r.excluido === true
+      }),
+      paraRemoto: (l, userId) => ({
+        id: l.id,
+        user_id: userId,
+        descricao: l.descricao,
+        valor: l.valor,
+        categoria: l.categoria,
+        data: l.data,
+        repeticao: l.repeticao === 'mensal' ? 'mensal' : 'unica',
+        criado_em: l.criadoEm || new Date().toISOString(),
+        atualizado_em: l.atualizadoEm || new Date().toISOString(),
+        excluido: l.excluido === true
+      })
     }
   ];
 
@@ -2038,11 +2453,27 @@
     });
 
     if (enviar.length > 0) {
-      const devolvidas = (await apiNuvem('/rest/v1/' + ad.tabela + '?on_conflict=id', {
-        method: 'POST',
-        headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
-        body: JSON.stringify(enviar.map(l => ad.paraRemoto(l, userId)))
-      })).map(ad.paraLocal);
+      let devolvidas;
+      try {
+        devolvidas = (await apiNuvem('/rest/v1/' + ad.tabela + '?on_conflict=id', {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify(enviar.map(l => ad.paraRemoto(l, userId)))
+        })).map(ad.paraLocal);
+      } catch (erro) {
+        // Banco ainda sem a migração v1.6: tenta sem as colunas novas (tipo/conta_ref).
+        if (ad.tabela !== 'gastos' || !/tipo|conta_ref|schema cache|column/i.test(erro.message)) throw erro;
+        devolvidas = (await apiNuvem('/rest/v1/' + ad.tabela + '?on_conflict=id', {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=representation' },
+          body: JSON.stringify(enviar.map(l => {
+            const remoto = ad.paraRemoto(l, userId);
+            delete remoto.tipo;
+            delete remoto.conta_ref;
+            return remoto;
+          }))
+        })).map(ad.paraLocal);
+      }
       // adota os timestamps do servidor para manter a ordem dos conflitos consistente
       const porId = new Map(devolvidas.map(d => [d.id, d]));
       mescladas.forEach(m => {
@@ -2076,16 +2507,37 @@
       const { id: userId } = dadosDaSessao(sessao);
       if (!userId) throw new Error('Sessão inválida.');
 
-      const resultadoGastos = await sincronizarTabela(SINCRONIZAVEIS[0], sessao, userId);
-      const resultadoMetas = await sincronizarTabela(SINCRONIZAVEIS[1], sessao, userId);
+      let enviados = 0;
+      let recebidos = 0;
+      const pendentes = [];
+      for (const adaptador of SINCRONIZAVEIS) {
+        try {
+          const resultado = await sincronizarTabela(adaptador, sessao, userId);
+          enviados += resultado.enviados;
+          recebidos += resultado.recebidos;
+        } catch (erro) {
+          // Tabela ainda não existe no banco: não bloqueia as demais.
+          if (/PGRST205|Could not find the table/i.test(erro.message)) {
+            pendentes.push(adaptador.tabela);
+          } else {
+            throw erro;
+          }
+        }
+      }
 
       localStorage.setItem('focusrei_gastos', JSON.stringify(gastos));
       localStorage.setItem('focusrei_metas', JSON.stringify(metas));
+      localStorage.setItem('focusrei_contas', JSON.stringify(contas));
       atualizarListaGastos(false);
       renderizarMetas();
+      renderizarContas();
       atualizarInfoAjustes();
 
-      statusNuvem(`✅ Sincronizado: ${resultadoGastos.enviados} gasto(s) e ${resultadoMetas.enviados} meta(s) enviados · ${resultadoGastos.recebidos + resultadoMetas.recebidos} registro(s) da nuvem.`);
+      if (pendentes.length > 0) {
+        statusNuvem(`⚠️ Sincronizado parcialmente. Rode supabase/migracao-v1.6.sql no Supabase para liberar: ${pendentes.join(', ')}.`, true);
+      } else {
+        statusNuvem(`✅ Sincronizado: ${enviados} registro(s) enviado(s) · ${recebidos} registro(s) da nuvem.`);
+      }
     } catch (erro) {
       // Sessão de conta que não existe mais ou token inválido: desconecta.
       if (/jwt|foreign key|invalid api key/i.test(erro.message)) {
@@ -2115,8 +2567,10 @@
   // ============ INICIALIZAÇÃO ============
   aplicarTema(localStorage.getItem('focusrei_tema') || 'dark', false);
   atualizarStatus();
+  preencherCategoriasMovimento('despesa');
   atualizarListaGastos(false); // não grava nada ao abrir
   atualizarTaxa();
+  aplicarPreferencias(lerPreferencias());
   atualizarInfoAjustes();
   renderizarMetas();
   preencherCategorias();
