@@ -3,6 +3,9 @@
 -- Rode no SQL Editor do Supabase. Idempotente.
 -- =============================================================
 
+-- Bancos antigos podem não ter user_id em gastos: cria antes de qualquer índice/política
+alter table public.gastos add column if not exists user_id uuid references auth.users (id) on delete cascade;
+
 -- IDs gerados no cliente (texto) em gastos e metas
 alter table public.gastos alter column id drop default;
 alter table public.gastos alter column id type text;

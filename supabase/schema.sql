@@ -30,6 +30,7 @@ create table if not exists public.gastos (
   conta_ref text
 );
 -- Bancos antigos podem não ter estas colunas: cria antes do índice.
+alter table public.gastos add column if not exists user_id uuid references auth.users (id) on delete cascade;
 alter table public.gastos add column if not exists criado_em timestamptz not null default now();
 alter table public.gastos add column if not exists atualizado_em timestamptz not null default now();
 alter table public.gastos add column if not exists excluido boolean not null default false;
@@ -56,6 +57,7 @@ create table if not exists public.metas (
   atualizado_em timestamptz not null default now(),
   excluido boolean not null default false
 );
+alter table public.metas add column if not exists user_id uuid references auth.users (id) on delete cascade;
 alter table public.metas add column if not exists criado_em timestamptz not null default now();
 alter table public.metas add column if not exists atualizado_em timestamptz not null default now();
 alter table public.metas add column if not exists excluido boolean not null default false;
