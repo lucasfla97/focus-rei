@@ -29,6 +29,10 @@ create table if not exists public.gastos (
   excluido boolean not null default false,
   conta_ref text
 );
+-- Bancos antigos podem não ter estas colunas: cria antes do índice.
+alter table public.gastos add column if not exists criado_em timestamptz not null default now();
+alter table public.gastos add column if not exists atualizado_em timestamptz not null default now();
+alter table public.gastos add column if not exists excluido boolean not null default false;
 create index if not exists gastos_user_updated on public.gastos (user_id, atualizado_em);
 
 -- Migração para bancos criados nas versões anteriores:
@@ -52,6 +56,9 @@ create table if not exists public.metas (
   atualizado_em timestamptz not null default now(),
   excluido boolean not null default false
 );
+alter table public.metas add column if not exists criado_em timestamptz not null default now();
+alter table public.metas add column if not exists atualizado_em timestamptz not null default now();
+alter table public.metas add column if not exists excluido boolean not null default false;
 create index if not exists metas_user_updated on public.metas (user_id, atualizado_em);
 alter table public.metas alter column id drop default;
 alter table public.metas alter column id type text;
