@@ -45,6 +45,8 @@ alter table public.gastos add column if not exists tipo text not null default 'd
 alter table public.gastos drop constraint if exists gastos_tipo_check;
 alter table public.gastos add constraint gastos_tipo_check check (tipo in ('despesa', 'receita'));
 alter table public.gastos add column if not exists conta_ref text;
+-- Bancos do protótipo antigo trazem esta constraint com categorias/'grupos' que o app não usa mais:
+alter table public.gastos drop constraint if exists gastos_categoria_check;
 
 -- -------------------------------------------------------------
 -- 3) Metas
@@ -315,3 +317,23 @@ end $$;
 
 revoke all on function public.validar_licenca(text) from public;
 grant execute on function public.validar_licenca(text) to authenticated;
+
+-- -------------------------------------------------------------
+-- 11) Compatibilidade com bancos do protótipo antigo
+-- Se um trigger legado de criação de perfil existir em auth.users,
+-- ele precisa ser SECURITY DEFINER; como invocador, o RLS de perfis
+-- barra a inserção durante o cadastro ("Database error saving new user").
+-- -------------------------------------------------------------
+create or replace function public.criar_perfil_automatico()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.perfis (id, user_id, nome, nivel, xp)
+  values (NEW.id, NEW.id, coalesce(NEW.raw_user_meta_data->>'name', 'Guerreiro'), 1, 0)
+  on conflict (id) do nothing;
+  return NEW;
+end;
+$$;
