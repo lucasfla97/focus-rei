@@ -14,6 +14,8 @@ create table if not exists public.licencas (
 alter table public.licencas enable row level security;
 revoke all on public.licencas from anon, authenticated;
 
+alter table public.perfis add column if not exists user_id uuid references auth.users (id) on delete cascade;
+
 -- Permite ao usuário apagar o próprio perfil (botão "excluir dados da nuvem")
 drop policy if exists "perfis: dono apaga" on public.perfis;
 create policy "perfis: dono apaga" on public.perfis

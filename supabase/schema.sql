@@ -13,6 +13,8 @@ create table if not exists public.perfis (
   nome text check (nome is null or char_length(nome) <= 80),
   criado_em timestamptz not null default now()
 );
+-- Bancos antigos podem ter perfis sem user_id: cria antes das policies.
+alter table public.perfis add column if not exists user_id uuid references auth.users (id) on delete cascade;
 
 -- -------------------------------------------------------------
 -- 2) Gastos
