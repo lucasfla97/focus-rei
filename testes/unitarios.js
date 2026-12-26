@@ -422,6 +422,12 @@ teste('gerarCsv escapa ponto e vírgula e usa vírgula decimal', () => {
   igual(linhas[2], '10/02/2026;"Mercado; centro";Despesa;Alimentação;1234,50');
 });
 
+teste('códigos premium não ficam expostos no cliente', () => {
+  verdade(!html.includes('CODIGOS_PREMIUM'), 'CODIGOS_PREMIUM não deveria existir no index.html');
+  verdade(html.includes('validar_licenca'), 'a ativação deveria chamar a RPC validar_licenca');
+  verdade(html.includes('excluirNuvemBtn'), 'deveria existir o botão de excluir dados da nuvem');
+});
+
 // ---------- resumo ----------
 if (falhas > 0) {
   console.error(`\n${falhas} de ${total} testes falharam.`);

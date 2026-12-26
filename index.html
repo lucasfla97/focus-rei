@@ -628,6 +628,7 @@
         <button id="nuvemEnviarBtn">⬆️ Enviar para a nuvem</button>
         <button id="nuvemRestaurarBtn">⬇️ Restaurar da nuvem</button>
         <button id="nuvemSincronizarBtn">🔄 Sincronizar dados</button>
+        <button id="excluirNuvemBtn" class="danger">Excluir meus dados da nuvem</button>
         <button id="nuvemSairBtn" class="danger">Sair</button>
       </div>
       <p id="nuvemStatus" style="font-size:0.8rem; color:#94a3b8; margin-top:8px;"></p>
@@ -673,7 +674,7 @@
 <div class="modal" id="modalPremium" role="dialog" aria-modal="true" aria-label="Ativar Premium">
   <div class="modal-content">
     <h2 style="color:#f0c45a; margin-bottom:12px;">👑 Ativar Premium</h2>
-    <p style="margin-bottom:16px; font-size:0.9rem;">Já pagou? Digite o código recebido:</p>
+    <p style="margin-bottom:16px; font-size:0.9rem;">Entre na sua conta (aba Ajustes) e cole o código recebido:</p>
     <input type="text" id="codigoInput" placeholder="Ex: FOCUS-8X2K" style="margin-bottom:12px;">
     <button class="premium" id="ativarCodigoBtn">Ativar Premium</button>
     <hr style="border-color:rgba(255,255,255,0.1); margin:16px 0;">
@@ -684,11 +685,7 @@
 </div>
 
 <script>
-  const CODIGOS_PREMIUM = {
-    'FOCUS-8X2K':'disponivel','FOCUS-3M9P':'disponivel','FOCUS-7Q4W':'disponivel',
-    'FOCUS-1N6R':'disponivel','FOCUS-5L8T':'disponivel','FOCUS-9V2Y':'disponivel',
-    'FOCUS-4H7J':'usado','FOCUS-2C5X':'usado','FOCUS-6F1A':'usado','FOCUS-0B3Z':'usado'
-  };
+  // Códigos premium vivem SOMENTE no servidor (tabela licencas + RPC validar_licenca).
   const CATEGORIAS = {
     alimentacao: { nome: 'Alimentação', emoji: '🍔', cor: '#f0c45a' },
     transporte:  { nome: 'Transporte',  emoji: '🚗', cor: '#38bdf8' },
@@ -2302,20 +2299,45 @@
     });
   }
 
-  // ============ PREMIUM ============
-  document.getElementById('ativarCodigoBtn').addEventListener('click', () => {
+  // ============ PREMIUM (validação no servidor) ============
+  document.getElementById('ativarCodigoBtn').addEventListener('click', async () => {
     const codigo = document.getElementById('codigoInput').value.trim().toUpperCase();
-    const usados = codigosUsados();
-    if (!CODIGOS_PREMIUM[codigo]) return alert('Código inválido.');
-    if (CODIGOS_PREMIUM[codigo] === 'usado' || usados.includes(codigo)) return alert('Código já utilizado.');
-    usados.push(codigo);
-    localStorage.setItem('focusrei_codigos_usados', JSON.stringify(usados));
-    localStorage.setItem('focusrei_premium', 'true');
-    isPremium = true;
-    atualizarStatus();
-    atualizarListaGastos();
-    fecharModal();
-    alert('👑 Premium ativado!');
+    if (!codigo) return alert('Digite o código recebido.');
+
+    const sessao = await sessaoAtiva();
+    if (!sessao) {
+      fecharModal();
+      return alert('Entre na sua conta em ⚙️ Ajustes → Conta e nuvem para ativar o código.');
+    }
+
+    try {
+      const resposta = await apiNuvem('/rest/v1/rpc/validar_licenca', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + sessao.access },
+        body: JSON.stringify({ p_codigo: codigo })
+      });
+      const resultado = Array.isArray(resposta) ? resposta[0] : resposta;
+      if (resultado && resultado.ok) {
+        premiumNuvem = true;
+        atualizarStatus();
+        atualizarInfoAjustes();
+        fecharModal();
+        alert('👑 Premium ativado!');
+        return;
+      }
+      const motivos = {
+        codigo_invalido: 'Código inválido.',
+        codigo_usado: 'Este código já foi usado por outra conta.',
+        login_necessario: 'Entre na conta para ativar.'
+      };
+      alert(motivos[resultado && resultado.motivo] || 'Não foi possível ativar este código.');
+    } catch (erro) {
+      if (/PGRST202|validar_licenca|schema cache/i.test(erro.message)) {
+        alert('Ativação na nuvem ainda não configurada. Rode supabase/migracao-licencas.sql no Supabase.');
+      } else {
+        alert('❌ ' + erro.message);
+      }
+    }
   });
 
   document.getElementById('modalPremium').addEventListener('click', e => {
@@ -2572,6 +2594,40 @@
     atualizarStatus();
     atualizarNuvemUI();
     statusNuvem('Você saiu da conta.');
+  });
+
+  // Exclui os dados da nuvem (o servidor só apaga as linhas desta conta via RLS).
+  // Os dados locais continuam neste aparelho. A linha de assinatura, se houver,
+  // é mantida apenas como registro de cobrança.
+  document.getElementById('excluirNuvemBtn').addEventListener('click', async () => {
+    if (!confirm('Excluir TODOS os seus dados da nuvem (gastos, metas, contas e backup)?\n\nOs dados locais continuam neste aparelho.')) return;
+    if (!confirm('Segunda confirmação: isso não pode ser desfeito na nuvem. Continuar?')) return;
+
+    statusNuvem('Excluindo dados da nuvem...');
+    try {
+      const sessao = await sessaoAtiva();
+      if (!sessao) throw new Error('Sessão expirada. Entre novamente.');
+      const { id: userId } = dadosDaSessao(sessao);
+      if (!userId) throw new Error('Sessão inválida.');
+
+      const falhas = [];
+      for (const tabela of ['gastos', 'metas', 'contas', 'backups', 'configuracoes', 'perfis']) {
+        try {
+          await apiNuvem('/rest/v1/' + tabela + '?user_id=eq.' + encodeURIComponent(userId), {
+            method: 'DELETE',
+            headers: { Authorization: 'Bearer ' + sessao.access }
+          });
+        } catch { falhas.push(tabela); }
+      }
+
+      if (falhas.length > 0) {
+        statusNuvem('⚠️ Exclusão parcial. Falhou: ' + falhas.join(', ') + '. Rode as migrações v1.6/licenças no Supabase.', true);
+      } else {
+        statusNuvem('✅ Seus dados da nuvem foram excluídos. Os dados locais continuam neste aparelho.');
+      }
+    } catch (erro) {
+      statusNuvem('❌ ' + erro.message, true);
+    }
   });
 
   // ============ SINCRONIZAÇÃO INCREMENTAL ============

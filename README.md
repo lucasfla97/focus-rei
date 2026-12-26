@@ -51,6 +51,14 @@ Use a aba **⚙️ Ajustes** para exportar um backup `.json` antes de limpar o n
 - [x] Login e backup na nuvem (Supabase)
 - [x] PWA (instalável no celular)
 
+## ☁️ Supabase (banco de dados)
+
+Ordem de aplicação no SQL Editor:
+
+1. `supabase/schema.sql` (instalações novas) ou, em projetos existentes:
+2. `supabase/migracao-v1.6.sql` (receitas + sync de contas)
+3. `supabase/migracao-licencas.sql` (licenças premium validadas no servidor)
+
 ## 🧪 Testes
 
 ```bash
