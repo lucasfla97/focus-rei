@@ -1,5 +1,5 @@
 // Service worker do Focus Rei: torna o app instalável e utilizável offline.
-const CACHE = 'focus-rei-v1';
+const CACHE = 'focus-rei-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icone-192.png', './icone-512.png', './icone-180.png'];
 
 self.addEventListener('install', evento => {
